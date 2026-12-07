@@ -316,6 +316,7 @@ class ItineraryOrchestratorAgent(BaseSimulationAgent):
             item_title=f_title,
             item_data=chosen,
             full_itinerary=itinerary,
+            user_request=raw_prompt,
         )
         async for event in agent.run_async(ctx):
           yield event

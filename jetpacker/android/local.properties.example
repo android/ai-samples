@@ -7,4 +7,4 @@
 # On macOS: /Users/<username>/Library/Android/sdk
 # On Windows: C:\\Users\\<username>\\AppData\\Local\\Android\\Sdk
 # On Linux: /home/<username>/Android/Sdk
-sdk.dir=/path/to/your/sdk
+sdk.dir=/Users/eyalzisman/Library/Android/sdk
