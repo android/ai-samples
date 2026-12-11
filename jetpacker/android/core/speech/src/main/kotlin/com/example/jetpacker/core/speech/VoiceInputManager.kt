@@ -529,24 +529,14 @@ class VoiceInputManager @Inject constructor() {
                 }
                 success = true
               }
+              is SpeechRecognizerResponse.AudioLevelResponse -> {
+                _uiState.value = _uiState.value.copy(audioLevel = response.audioLevel.toFloat())
+              }
               else -> {
-                if (response.javaClass.simpleName == "AudioLevelResponse") {
-                  try {
-                    val field = response.javaClass.getDeclaredField("audioLevel")
-                    field.isAccessible = true
-                    val level = field.get(response) as? Number
-                    if (level != null) {
-                      _uiState.value = _uiState.value.copy(audioLevel = level.toFloat())
-                    }
-                  } catch (e: Exception) {
-                    Log.e("VoiceInputManager", "Failed to read audio level via reflection", e)
-                  }
-                } else {
-                  Log.d(
-                    "VoiceInputManager",
-                    "startRecognition collect: Unknown response: $response",
-                  )
-                }
+                Log.d(
+                  "VoiceInputManager",
+                  "startRecognition collect: Unknown response: $response",
+                )
               }
             }
           }

@@ -106,6 +106,12 @@ fun DebugScreen(onBack: () -> Unit = {}, viewModel: DebugViewModel = hiltViewMod
       FeatureToggle("Voice Notes", FeatureFlags.ENABLE_VOICE_NOTES) { value ->
         FeatureFlags.toggleFlag(context, "enable_voice_notes", value)
       }
+      FeatureToggle("Documents Screen", FeatureFlags.ENABLE_DOCUMENTS) { value ->
+        FeatureFlags.toggleFlag(context, FeatureFlags.KEY_ENABLE_DOCUMENTS, value)
+      }
+      FeatureToggle("Chat History Screen", FeatureFlags.ENABLE_CHAT_HISTORY) { value ->
+        FeatureFlags.toggleFlag(context, FeatureFlags.KEY_ENABLE_CHAT_HISTORY, value)
+      }
 
       Spacer(modifier = Modifier.padding(vertical = 16.dp))
 

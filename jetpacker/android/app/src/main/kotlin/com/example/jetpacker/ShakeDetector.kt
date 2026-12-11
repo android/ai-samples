@@ -23,6 +23,7 @@ import kotlin.math.abs
 
 class ShakeDetector(
   private val shakeThreshold: Float = ShakeDetector.DEFAULT_SHAKE_THRESHOLD,
+  private val cooldownMs: Long = ShakeDetector.DEFAULT_COOLDOWN_MS,
   private val onShake: () -> Unit,
 ) : SensorEventListener {
 
@@ -32,6 +33,7 @@ class ShakeDetector(
   }
 
   private var lastUpdate = System.currentTimeMillis()
+  private var lastShakeTime = 0L
   private var lastAcc: Acceleration? = null
 
   override fun onSensorChanged(event: SensorEvent) {
@@ -50,7 +52,8 @@ class ShakeDetector(
         lastUpdate = now
 
         val speed = currAcc.distanceTo(lastAcc!!) / elapsed * 10000
-        if (speed > shakeThreshold) {
+        if (speed > shakeThreshold && now - lastShakeTime > cooldownMs) {
+          lastShakeTime = now
           onShake()
         }
 
@@ -63,5 +66,6 @@ class ShakeDetector(
 
   companion object {
     const val DEFAULT_SHAKE_THRESHOLD = 3000f
+    const val DEFAULT_COOLDOWN_MS = 1500L
   }
 }

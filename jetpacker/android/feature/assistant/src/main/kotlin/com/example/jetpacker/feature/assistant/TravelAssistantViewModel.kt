@@ -39,7 +39,9 @@ import com.example.jetpacker.data.itinerary.TravelDocument
 import com.example.jetpacker.data.itinerary.TravelDocumentDao
 import com.example.jetpacker.data.itinerary.TravelDocumentManager
 import com.example.jetpacker.data.trips.DummyData
+import com.example.jetpacker.data.trips.Trip
 import com.example.jetpacker.data.trips.TripDao
+import com.example.jetpacker.data.db.JetPackerDatabase
 import com.example.jetpacker.feature.appfunctions.ActiveTripSession
 import com.example.jetpacker.feature.assistant.documents.DocumentSemanticSearch
 import com.example.jetpacker.feature.assistant.history.toConversationTurns
@@ -55,6 +57,8 @@ import com.example.jetpacker.feature.assistant.model.HighlightedEntity.Itinerary
 import com.example.jetpacker.feature.assistant.model.HighlightedEntity.MultiActionHighlight
 import com.example.jetpacker.feature.assistant.model.HighlightedEntity.TravelDocumentHighlight
 import com.example.jetpacker.feature.assistant.model.HighlightedEntity.VoiceNoteHighlight
+import com.example.jetpacker.feature.assistant.model.HighlightedEntity.TripDeletionConfirmationHighlight
+import com.example.jetpacker.feature.assistant.model.HighlightedEntity.TripModificationHighlight
 import com.example.jetpacker.feature.assistant.model.ToolExecutionRecord
 import com.example.jetpacker.feature.assistant.model.TravelAgentUiState
 import com.example.jetpacker.feature.assistant.model.TravelAgentUiState.Error
@@ -67,10 +71,12 @@ import com.example.jetpacker.feature.assistant.model.VoiceTranscriptUi
 import com.example.jetpacker.feature.assistant.model.toVoiceTranscriptUi
 import com.example.jetpacker.feature.assistant.tools.TravelDaoTools
 import com.google.mlkit.genai.agent.Agent
+import com.google.mlkit.genai.agent.AgentCompactionConfig
 import com.google.mlkit.genai.agent.AgentEvent.FunctionCall
 import com.google.mlkit.genai.agent.AgentEvent.FunctionResponse
 import com.google.mlkit.genai.agent.AgentEvent.TextMessage
 import com.google.mlkit.genai.agent.AgentRunner
+import com.google.mlkit.genai.agent.AgentSessionStore
 import com.google.mlkit.genai.common.FeatureStatus
 import com.google.mlkit.genai.common.GenAiException
 import com.google.mlkit.genai.prompt.Content
@@ -78,6 +84,7 @@ import com.google.mlkit.genai.prompt.Generation
 import com.google.mlkit.genai.prompt.GenerativeModel
 import com.google.mlkit.genai.prompt.ModelPreference
 import com.google.mlkit.genai.prompt.ModelReleaseStage
+import com.google.mlkit.genai.prompt.TextPart
 import com.google.mlkit.genai.prompt.generationConfig
 import com.google.mlkit.genai.prompt.modelConfig
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -87,6 +94,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.UUID
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -209,12 +217,14 @@ constructor(
   application: Application,
   private val eventDao: EventDao,
   private val tripDao: TripDao,
+  private val database: JetPackerDatabase?,
   private val travelDocumentDao: TravelDocumentDao,
   private val travelDocumentManager: TravelDocumentManager,
   private val expenseDao: ExpenseDao? = null,
   private val documentSemanticSearch: DocumentSemanticSearch,
   private val voiceInputManager: VoiceInputManager? = null,
   private val conversationDao: AssistantConversationDao? = null,
+  private val sessionStore: AgentSessionStore? = null,
 ) : AndroidViewModel(application) {
 
   private val _uiState = MutableStateFlow<TravelAgentUiState>(Idle)
@@ -323,6 +333,31 @@ constructor(
   }
 
   /** Collapses the ambient assistant overlay back to its idle state and resets turn state. */
+
+  open fun executeConfirmedDeletion(tripId: String) {
+    viewModelScope.launch {
+      if (conversationDao != null && sessionStore != null) {
+        try {
+          val conversations = conversationDao.getConversationsForTrip(tripId).first()
+          conversations.forEach { sessionStore.delete(it.id) }
+        } catch (e: CancellationException) {
+          throw e
+        } catch (e: Exception) {
+          Log.w(TAG, "Could not delete persisted sessions for trip $tripId", e)
+        }
+      }
+      database?.deleteTripCascade(tripId)
+      dismissOverlay()
+    }
+  }
+
+  open fun executeConfirmedUpdate(updatedTrip: Trip) {
+    viewModelScope.launch {
+      tripDao.insertTrip(updatedTrip)
+      dismissOverlay()
+    }
+  }
+
   fun dismissOverlay() {
     voiceInputManager?.cancelListening()
     sessionId = "trip-session-${currentTripId ?: "default"}-${UUID.randomUUID()}"
@@ -462,6 +497,7 @@ constructor(
 
   @VisibleForTesting var testDispatcher: CoroutineDispatcher? = null
   @VisibleForTesting var testGenerativeModel: GenerativeModel? = null
+  @VisibleForTesting internal var lastConfiguredAgent: Agent? = null
 
   val previewGenerativeModel: GenerativeModel by lazy {
     testGenerativeModel
@@ -474,6 +510,25 @@ constructor(
         }
         Generation.getClient(previewFastConfig)
       }
+  }
+
+  internal suspend fun buildCompactionConfig(): AgentCompactionConfig {
+    val tokenLimit =
+      try {
+        previewGenerativeModel.getTokenLimit().takeIf { it > 0 }
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        Log.w(TAG, "Could not read model token limit; using fallback", e)
+        null
+      } ?: DEFAULT_MODEL_TOKEN_LIMIT
+    val tokenThreshold =
+      (tokenLimit * COMPACTION_THRESHOLD_RATIO).toInt().coerceAtLeast(MIN_COMPACTION_THRESHOLD)
+    return AgentCompactionConfig.withTokenThreshold(
+      tokenThreshold = tokenThreshold,
+      eventRetentionSize = AgentCompactionConfig.DEFAULT_EVENT_RETENTION_SIZE,
+      strategy = AgentCompactionConfig.Strategy.SLIDING_WINDOW,
+    )
   }
 
   @SuppressLint("VisibleForTests")
@@ -507,6 +562,7 @@ constructor(
           }
 
         val tripContextInstruction = activeTripSection + allTripsSection
+        val compactionConfig = buildCompactionConfig()
 
         val agentBuilder =
           Agent.builder()
@@ -521,17 +577,22 @@ constructor(
                 "4. When asked about budget/spending, call ONLY getExpenses(tripId) and answer with remaining balance in native currency. If user follows up to add it, call addExpense.\n" +
                 "5. When asked to check passport or travel document validity, call check_document_validity or get_travel_document.\n" +
                 "6. Keep responses short (1-2 sentences, under 25 words). Plain text only, no markdown asterisks or internal IDs.\n" +
-                "7. Do not repeat tool calls with identical arguments. Finish turn immediately after tool results."
+                "7. Do not repeat tool calls with identical arguments. Finish turn immediately after tool results.\n" +
+                "8. When asked to delete or remove a trip, call proposeDeleteTrip.\n" +
+                "9. When asked to update, edit or change trip details (title, budget, dates, participants), call proposeUpdateTrip." 
             )
             .setMaxTurns(
               6
             ) // Allows 3-step and 4-step sequential dependent tool chains while preventing runaway
-        // loops
+            // loops
+            .setCompactionConfig(compactionConfig)
+        sessionStore?.let { agentBuilder.setSessionStore(it) }
 
         val agent =
           agentBuilder
             .enableAppFunctions(true)
             .build()
+        lastConfiguredAgent = agent
 
         val appContext = getApplication<Application>()
         val dispatcher = testDispatcher
@@ -863,6 +924,16 @@ constructor(
                       lastEventHighlight
                     }
                 }
+                "proposeDeleteTrip" -> {
+                  parseTripDeletionHighlight(payload)?.let {
+                    activeHighlightedEntity = it
+                  }
+                }
+                "proposeUpdateTrip" -> {
+                  parseTripModificationHighlight(payload)?.let {
+                    activeHighlightedEntity = it
+                  }
+                }
               }
             }
             is TextMessage -> {
@@ -972,19 +1043,23 @@ constructor(
           }
 
           if (fallbackApplied) {
-             val fallbackAnswer = if (lastExpenseHighlight != null) {
-                 val currSymbol = when (lastExpenseHighlight?.currency) {
-                     "EUR" -> "€"
-                     "GBP" -> "£"
-                     "JPY" -> "¥"
-                     else -> "$"
+             val fallbackAnswer =
+               when {
+                 lastExpenseHighlight != null -> {
+                   val currSymbol =
+                     when (lastExpenseHighlight?.currency) {
+                       "EUR" -> "€"
+                       "GBP" -> "£"
+                       "JPY" -> "¥"
+                       else -> "$"
+                     }
+                   "I've recorded ${lastExpenseHighlight?.title} for $currSymbol${lastExpenseHighlight?.amount} in your trip expenses."
                  }
-                 "I've recorded ${lastExpenseHighlight?.title} for $currSymbol${lastExpenseHighlight?.amount} in your trip expenses."
-             } else if (lowerPrompt.contains("budget")) {
-                 "Here are your trip expenses and remaining budget."
-             } else {
-                 "Request completed."
-             }
+                 lowerPrompt.contains("budget") ->
+                   "Here are your trip expenses and remaining budget."
+                 else ->
+                   "Request completed."
+               }
              completeTurnWithResults(
                 trimmedPrompt = trimmedPrompt,
                 rawAnswer = fallbackAnswer,
@@ -1006,6 +1081,63 @@ constructor(
         }
       }
     }
+  }
+
+  private fun parseTripDeletionHighlight(
+    payload: Map<*, *>,
+  ): TripDeletionConfirmationHighlight? {
+    val status = payload["status"]?.toString() ?: ""
+    if (status != "PENDING_CONFIRMATION") return null
+    val tripId = payload["tripId"]?.toString() ?: ""
+    val tripTitle = payload["tripTitle"]?.toString() ?: ""
+    val eventCount = (payload["eventCount"] as? Number)?.toInt() ?: 0
+    val expenseCount = (payload["expenseCount"] as? Number)?.toInt() ?: 0
+    return TripDeletionConfirmationHighlight(
+      tripId = tripId,
+      tripTitle = tripTitle,
+      eventCount = eventCount,
+      expenseCount = expenseCount,
+    )
+  }
+
+  private fun parseTripModificationHighlight(
+    payload: Map<*, *>,
+  ): TripModificationHighlight? {
+    val status = payload["status"]?.toString() ?: ""
+    if (status != "PENDING_CONFIRMATION") return null
+    val tripId = payload["tripId"]?.toString() ?: ""
+    val tripTitle = payload["tripTitle"]?.toString() ?: ""
+    val rawChanges = payload["changes"] as? Map<*, *> ?: emptyMap<Any, Any>()
+    val parsedChanges = mutableMapOf<String, Pair<String, String>>()
+    for ((k, v) in rawChanges) {
+      if (v is Map<*, *>) {
+        parsedChanges[k.toString()] =
+          Pair(v["old"]?.toString() ?: "", v["new"]?.toString() ?: "")
+      }
+    }
+    val rawTrip = payload["proposedTrip"]
+    val proposedTrip =
+      (rawTrip as? Trip)
+        ?: (rawTrip as? Map<*, *>)?.let { map ->
+          Trip(
+            id = map["id"]?.toString() ?: tripId,
+            title = map["title"]?.toString() ?: tripTitle,
+            location = map["location"]?.toString() ?: "",
+            startDate = (map["startDate"] as? Number)?.toLong() ?: 0L,
+            endDate = (map["endDate"] as? Number)?.toLong() ?: 0L,
+            budget = (map["budget"] as? Number)?.toDouble() ?: 0.0,
+            currency = map["currency"]?.toString() ?: "USD",
+            participants =
+              (map["participants"] as? List<*>)?.mapNotNull { it?.toString() }
+                ?: emptyList(),
+          )
+        } ?: return null
+    return TripModificationHighlight(
+      tripId = tripId,
+      tripTitle = tripTitle,
+      changes = parsedChanges,
+      proposedTrip = proposedTrip,
+    )
   }
 
   private fun completeTurnWithResults(
@@ -1086,7 +1218,7 @@ constructor(
       )
   }
 
-  /** Resets the conversation and clears memory session state. */
+  /** Resets the conversation and clears both in-memory and persisted session state. */
   fun clearChat() {
     val currentSession = sessionId
     sessionId = "trip-session-${currentTripId ?: "default"}-${UUID.randomUUID()}"
@@ -1099,7 +1231,16 @@ constructor(
     _uiState.value = Idle
     viewModelScope.launch {
       try {
-        runner?.deleteSession(currentSession)
+        runnerMutex.withLock {
+          val activeRunner = runner
+          if (activeRunner != null) {
+            activeRunner.deleteSession(currentSession)
+          } else {
+            sessionStore?.delete(currentSession)
+          }
+        }
+      } catch (e: CancellationException) {
+        throw e
       } catch (e: Exception) {
         Log.w(TAG, "Could not delete session $currentSession", e)
       }
@@ -1137,17 +1278,104 @@ constructor(
     }
   }
 
+  /**
+   * Returns the chronological [Content] history for [targetSessionId], lazy-loading from the
+   * configured [AgentSessionStore] when not yet resident in memory.
+   */
+  suspend fun getSessionHistory(targetSessionId: String = sessionId): List<Content> =
+    withContext(testDispatcher ?: Dispatchers.IO) {
+      getOrInitRunner().getOrCreateSession(targetSessionId).getHistory()
+    }
+
   /** Loads an existing historical conversation into the active assistant session. */
   fun loadConversation(conversation: AssistantConversation) {
     val loadedTurns = conversation.toConversationTurns()
-    if (loadedTurns.isEmpty()) return
+    if (loadedTurns.isEmpty() && sessionStore == null) return
+
     sessionId = conversation.id
-    if (conversation.tripId.isNotBlank()) {
+    val tripChanged = conversation.tripId.isNotBlank() && conversation.tripId != currentTripId
+    if (tripChanged) {
       currentTripId = conversation.tripId
       ActiveTripSession.activeTripId = conversation.tripId
     }
-    _conversationTurns.value = loadedTurns
-    _overlayState.value = AssistantOverlayState.Conversational(turns = loadedTurns)
+
+    if (loadedTurns.isNotEmpty()) {
+      _conversationTurns.value = loadedTurns
+      _overlayState.value = AssistantOverlayState.Conversational(turns = loadedTurns)
+      if (tripChanged) {
+        viewModelScope.launch {
+          runnerMutex.withLock {
+            runner?.close()
+            runner = null
+          }
+        }
+      }
+      return
+    }
+
+    _conversationTurns.value = emptyList()
+    _overlayState.value = AssistantOverlayState.Collapsed
+    viewModelScope.launch {
+      if (tripChanged) {
+        runnerMutex.withLock {
+          runner?.close()
+          runner = null
+        }
+      }
+      val restoredTurns =
+        try {
+          contentHistoryToConversationTurns(getSessionHistory(conversation.id))
+        } catch (e: CancellationException) {
+          throw e
+        } catch (e: Exception) {
+          Log.w(TAG, "Could not restore session history for ${conversation.id}", e)
+          emptyList()
+        }
+      if (sessionId != conversation.id) return@launch
+      if (restoredTurns.isNotEmpty()) {
+        _conversationTurns.value = restoredTurns
+        _overlayState.value = AssistantOverlayState.Conversational(turns = restoredTurns)
+      }
+    }
+  }
+
+  internal fun contentHistoryToConversationTurns(history: List<Content>): List<ConversationTurnUi> {
+    if (history.isEmpty()) return emptyList()
+    val turns = mutableListOf<ConversationTurnUi>()
+    var pendingUserText: String? = null
+    val modelReplies = mutableListOf<String>()
+
+    fun flushTurn() {
+      val prompt = pendingUserText ?: return
+      val reply =
+        modelReplies.joinToString("\n").trim().takeIf { it.isNotEmpty() }?.let(::sanitizeAssistantText)
+      turns.add(
+        ConversationTurnUi(
+          userPrompt = prompt,
+          assistantMessage = reply,
+          isStreaming = false,
+        )
+      )
+      pendingUserText = null
+      modelReplies.clear()
+    }
+
+    for (content in history) {
+      val text =
+        content.parts
+          .filterIsInstance<TextPart>()
+          .joinToString("") { it.textString }
+          .trim()
+      if (text.isEmpty()) continue
+      if (content.role == Content.Role.USER) {
+        flushTurn()
+        pendingUserText = text
+      } else if (content.role == Content.Role.MODEL && pendingUserText != null) {
+        modelReplies.add(text)
+      }
+    }
+    flushTurn()
+    return turns
   }
 
   override fun onCleared() {
@@ -1330,6 +1558,20 @@ constructor(
           status = ActionStepStatus.IN_PROGRESS,
           title = "Finding trip…",
         )
+      "proposeDeleteTrip" ->
+        UserActionStep(
+          id = id,
+          category = ActionStepCategory.TRIP,
+          status = ActionStepStatus.IN_PROGRESS,
+          title = "Preparing trip deletion…",
+        )
+      "proposeUpdateTrip" ->
+        UserActionStep(
+          id = id,
+          category = ActionStepCategory.TRIP,
+          status = ActionStepStatus.IN_PROGRESS,
+          title = "Preparing trip update…",
+        )
       "getExpenses" ->
         UserActionStep(
           id = id,
@@ -1440,6 +1682,24 @@ constructor(
           title = "Found $tripTitle",
         )
       }
+      "proposeDeleteTrip" -> {
+        val tripTitle = payload["tripTitle"]?.toString() ?: "trip"
+        UserActionStep(
+          id = id,
+          category = ActionStepCategory.TRIP,
+          status = ActionStepStatus.COMPLETED,
+          title = "Ready to delete $tripTitle",
+        )
+      }
+      "proposeUpdateTrip" -> {
+        val tripTitle = payload["tripTitle"]?.toString() ?: "trip"
+        UserActionStep(
+          id = id,
+          category = ActionStepCategory.TRIP,
+          status = ActionStepStatus.COMPLETED,
+          title = "Ready to update $tripTitle",
+        )
+      }
       "getExpenses" -> {
         UserActionStep(
           id = id,
@@ -1536,6 +1796,9 @@ constructor(
 
   companion object {
     private const val TAG = "TravelAssistantViewModel"
+    private const val DEFAULT_MODEL_TOKEN_LIMIT = 9_216
+    private const val COMPACTION_THRESHOLD_RATIO = 0.75
+    private const val MIN_COMPACTION_THRESHOLD = 1_024
     const val ACTION_ASSISTANT_PROMPT = "com.example.jetpacker.ACTION_ASSISTANT_PROMPT"
   }
 }

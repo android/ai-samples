@@ -915,6 +915,36 @@ open class TravelDocumentManager(
       tripId = "2026-4",
       eventId = null,
     )
+
+    seedLondonMockDocument()
+  }
+
+  private suspend fun seedLondonMockDocument() {
+    // 9. PDF Rail Ticket (.pdf): Eurostar Paris Nord -> London St Pancras Int'l (London Trip)
+    createSeedPdfDocument(
+      filename = "Eurostar_St_Pancras_London.pdf",
+      title = "Eurostar E-Ticket — Paris to London (ES 9015)",
+      lines =
+        listOf(
+          "EUROSTAR INTERNATIONAL - ELECTRONIC RAIL TICKET",
+          "Booking Reference (PNR): ES7721LON",
+          "Passenger: ALEX CHEN (Eurostar Plus)",
+          "Train: ES 9015 — Paris Gare du Nord to London St Pancras International",
+          "Depart: Tue Dec 08, 2026 @ 08:13 CET (Paris Nord)",
+          "Arrive: Tue Dec 08, 2026 @ 09:30 GMT (London St Pancras Int'l)",
+          "Coach & Seat: Coach 18, Seat 41 (Table Window seat)",
+          "Hotel Note: The Bloomsbury Lantern Hotel (42 Bloomsbury Way, Conf: BLM-9042-LON)",
+          "Return Train: ES 9050 on Sun Dec 13, 2026 @ 19:01 GMT (London St Pancras -> Paris Nord)",
+        ),
+      documentType = "TICKET",
+      issuingCountry = "United Kingdom",
+      expiryDate = Instant.parse("2026-12-14T00:00:00Z").toEpochMilli(),
+      documentNumberMasked = "ES9015-7721",
+      notes =
+        "PDF Rail Ticket • Eurostar ES 9015 Paris Nord -> London St Pancras Dec 08 • Coach 18 Seat 41 • Return ES 9050 Dec 13 • Bloomsbury Lantern Hotel Conf BLM-9042-LON",
+      tripId = "2026-5",
+      eventId = "lon_1",
+    )
   }
 
   private suspend fun createSeedPdfDocument(

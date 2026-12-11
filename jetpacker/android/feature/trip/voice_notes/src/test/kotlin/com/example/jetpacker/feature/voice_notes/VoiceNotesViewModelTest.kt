@@ -30,6 +30,7 @@ import com.example.jetpacker.data.itinerary.TimelineEvent
 import com.example.jetpacker.data.itinerary.TripSessionIdentifier
 import com.example.jetpacker.data.itinerary.VoiceNoteEntity
 import com.google.mlkit.genai.common.DownloadStatus
+import com.google.mlkit.genai.common.ExperimentalGenAiApi
 import com.google.mlkit.genai.common.GenAiException
 import com.google.mlkit.genai.common.StreamingCallback
 import com.google.mlkit.genai.prompt.Caches
@@ -159,7 +160,8 @@ class VoiceNotesViewModelTest {
         override suspend fun deleteVoiceNoteById(id: String) {
           deletedVoiceNoteId = id
         }
-      }
+          override suspend fun deleteVoiceNotesForTrip(tripId: String) {}
+}
 
     val viewModel =
       VoiceNotesViewModel(
@@ -263,7 +265,8 @@ class VoiceNotesViewModelTest {
         }
 
         override suspend fun deleteVoiceNoteById(id: String) {}
-      }
+          override suspend fun deleteVoiceNotesForTrip(tripId: String) {}
+}
 
     val viewModel =
       VoiceNotesViewModel(
@@ -329,6 +332,7 @@ class VoiceNotesViewModelTest {
     collectJob.cancel()
   }
 
+  @OptIn(ExperimentalGenAiApi::class)
   private class FakeGenerativeModel(
     private val onGenerate: () -> GenerateContentResponse
   ) : GenerativeModel {
@@ -381,6 +385,10 @@ class VoiceNotesViewModelTest {
     ): GenerateTypedContentResponse<T> = TODO("Not implemented")
 
     override suspend fun clearImplicitCaches() = TODO("Not implemented")
+
+    override suspend fun deleteSessionCache(sessionId: String): Boolean = false
+
+    override suspend fun clearAllSessionCaches() {}
 
     override fun close() {}
   }

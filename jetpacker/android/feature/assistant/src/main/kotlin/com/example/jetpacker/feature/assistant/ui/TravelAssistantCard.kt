@@ -27,8 +27,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -57,6 +58,7 @@ import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Flight
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicNone
@@ -112,6 +114,16 @@ import com.example.jetpacker.feature.assistant.model.HighlightedEntity.Itinerary
 import com.example.jetpacker.feature.assistant.model.HighlightedEntity.MultiActionHighlight
 import com.example.jetpacker.feature.assistant.model.HighlightedEntity.TravelDocumentHighlight
 import com.example.jetpacker.feature.assistant.model.HighlightedEntity.VoiceNoteHighlight
+import com.example.jetpacker.feature.assistant.model.HighlightedEntity.TripDeletionConfirmationHighlight
+import com.example.jetpacker.feature.assistant.model.HighlightedEntity.TripModificationHighlight
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Button
+import androidx.compose.ui.res.stringResource
+import com.example.jetpacker.core.ui.R
+import com.example.jetpacker.data.trips.Trip
 import com.example.jetpacker.feature.assistant.model.ToolExecutionRecord
 import com.example.jetpacker.feature.assistant.model.TravelAgentUiState.Error
 import com.example.jetpacker.feature.assistant.model.TravelAgentUiState.ExecutingTool
@@ -266,7 +278,12 @@ fun TravelAssistantCard(
               Spacer(modifier = Modifier.height(10.dp))
             }
 
-            HighlightedEntitySection(highlight = state.highlightedEntity)
+            HighlightedEntitySection(
+              highlight = state.highlightedEntity,
+              onDismiss = { viewModel.dismissOverlay() },
+              onConfirmDeletion = { viewModel.executeConfirmedDeletion(it) },
+              onConfirmUpdate = { viewModel.executeConfirmedUpdate(it) },
+            )
 
             if (state.answerText.isNotBlank()) {
               Text(
@@ -391,33 +408,128 @@ fun TravelAssistantCard(
 }
 
 @Composable
-private fun HighlightedEntitySection(highlight: HighlightedEntity?) {
+private fun HighlightedEntitySection(
+  highlight: HighlightedEntity?,
+  onDismiss: () -> Unit = {},
+  onConfirmDeletion: (String) -> Unit = {},
+  onConfirmUpdate: (Trip) -> Unit = {},
+  modifier: Modifier = Modifier,
+) {
   when (highlight) {
     is TravelDocumentHighlight -> {
-      DocumentHighlightCard(highlight = highlight)
+      DocumentHighlightCard(highlight = highlight, modifier = modifier)
       Spacer(modifier = Modifier.height(8.dp))
     }
     is FlightDetailHighlight -> {
-      FlightHighlightCard(highlight = highlight)
+      FlightHighlightCard(highlight = highlight, modifier = modifier)
       Spacer(modifier = Modifier.height(8.dp))
     }
     is MultiActionHighlight -> {
-      MultiActionHighlightCard(highlight = highlight)
+      MultiActionHighlightCard(highlight = highlight, modifier = modifier)
       Spacer(modifier = Modifier.height(8.dp))
     }
     is ExpenseHighlight -> {
-      ExpenseHighlightCard(highlight = highlight)
+      ExpenseHighlightCard(highlight = highlight, modifier = modifier)
       Spacer(modifier = Modifier.height(8.dp))
     }
     is ItineraryEventHighlight -> {
-      ItineraryEventHighlightCard(highlight = highlight)
+      ItineraryEventHighlightCard(highlight = highlight, modifier = modifier)
       Spacer(modifier = Modifier.height(8.dp))
     }
     is VoiceNoteHighlight -> {
-      VoiceNoteHighlightCard(highlight = highlight)
+      VoiceNoteHighlightCard(highlight = highlight, modifier = modifier)
+      Spacer(modifier = Modifier.height(8.dp))
+    }
+
+    is TripDeletionConfirmationHighlight -> {
+      TripDeletionConfirmationCard(
+        highlight = highlight,
+        onDismiss = onDismiss,
+        onConfirm = onConfirmDeletion,
+        modifier = modifier,
+      )
+      Spacer(modifier = Modifier.height(8.dp))
+    }
+    is TripModificationHighlight -> {
+      TripModificationCard(
+        highlight = highlight,
+        onDismiss = onDismiss,
+        onConfirm = onConfirmUpdate,
+        modifier = modifier,
+      )
       Spacer(modifier = Modifier.height(8.dp))
     }
     null -> Unit
+  }
+}
+
+@Composable
+private fun TripDeletionConfirmationCard(
+  highlight: TripDeletionConfirmationHighlight,
+  onDismiss: () -> Unit,
+  onConfirm: (String) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  Card(
+    modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp),
+    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+  ) {
+    Column(modifier = Modifier.padding(16.dp)) {
+      Text(
+        text = "Delete Trip?",
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.onErrorContainer,
+      )
+      Spacer(Modifier.height(8.dp))
+      Text(
+        text =
+          "This will permanently delete ${highlight.tripTitle}, ${highlight.eventCount} events, and ${highlight.expenseCount} expenses.",
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onErrorContainer,
+      )
+      Spacer(Modifier.height(16.dp))
+      Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+        TextButton(onClick = onDismiss) { Text("Cancel") }
+        Button(
+          onClick = { onConfirm(highlight.tripId) },
+          colors =
+            ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+        ) {
+          Text("Confirm Delete")
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun TripModificationCard(
+  highlight: TripModificationHighlight,
+  onDismiss: () -> Unit,
+  onConfirm: (Trip) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  Card(
+    modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp),
+    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+  ) {
+    Column(modifier = Modifier.padding(16.dp)) {
+      Text("Update Trip?", style = MaterialTheme.typography.titleMedium)
+      Spacer(Modifier.height(8.dp))
+      highlight.changes.forEach { (field, diff) ->
+        Text(
+          text = "$field: ${diff.first} -> ${diff.second}",
+          style = MaterialTheme.typography.bodyMedium,
+        )
+      }
+      Spacer(Modifier.height(16.dp))
+      Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+        TextButton(onClick = onDismiss) { Text("Cancel") }
+        Button(onClick = { onConfirm(highlight.proposedTrip) }) {
+          Text("Confirm Update")
+        }
+      }
+    }
   }
 }
 
@@ -1010,7 +1122,7 @@ fun AmbientTripAssistantSheet(
   val sheetShape = RoundedCornerShape(24.dp)
   Surface(
     modifier =
-      modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).dropShadow(
+      modifier.fillMaxWidth().imePadding().padding(horizontal = 16.dp, vertical = 12.dp).dropShadow(
         shape = sheetShape
       ) {
         radius = 6.dp.toPx()
@@ -1059,11 +1171,7 @@ fun AmbientTripAssistantSheet(
                 )
               },
               onExpandClick = {
-                viewModel.startVoiceAssistant(
-                  onPermissionRequired = {
-                    audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                  }
-                )
+                viewModel.openConversationalOverlay()
               },
             )
           }
@@ -1076,6 +1184,7 @@ fun AmbientTripAssistantSheet(
             ListeningAssistantBar(
               partialTranscript = liveTranscript,
               onStopClick = { viewModel.toggleVoiceInput(onPermissionRequired = {}) },
+              onSwitchToTextClick = { viewModel.openConversationalOverlay() },
               onCancelClick = { viewModel.cancelVoiceListening() },
             )
           }
@@ -1116,6 +1225,10 @@ fun AmbientTripAssistantSheet(
                   is ExecutingTool -> getHumanizedToolInfo(s.toolName, isCompleted = false).first
                   else -> null
                 },
+              onSendPrompt = { viewModel.sendPrompt(it) },
+              onDismissHighlight = { viewModel.dismissOverlay() },
+              onConfirmDeletion = { viewModel.executeConfirmedDeletion(it) },
+              onConfirmUpdate = { viewModel.executeConfirmedUpdate(it) },
               onMicClick = {
                 viewModel.toggleVoiceInput(
                   onPermissionRequired = {
@@ -1181,6 +1294,7 @@ private fun CollapsedAssistantBar(hint: String, onMicClick: () -> Unit, onExpand
 private fun ListeningAssistantBar(
   partialTranscript: String,
   onStopClick: () -> Unit,
+  onSwitchToTextClick: () -> Unit,
   onCancelClick: () -> Unit,
 ) {
   Row(
@@ -1222,6 +1336,15 @@ private fun ListeningAssistantBar(
       }
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
+      IconButton(onClick = onSwitchToTextClick, modifier = Modifier.size(34.dp)) {
+        Icon(
+          imageVector = Icons.Default.Keyboard,
+          contentDescription = "Type prompt",
+          tint = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.size(18.dp),
+        )
+      }
+      Spacer(modifier = Modifier.width(4.dp))
       FilledIconButton(
         onClick = onStopClick,
         shape = CircleShape,
@@ -1456,6 +1579,10 @@ private fun ConversationalAssistantSheet(
   liveTranscript: String,
   isBusy: Boolean,
   busySummary: String?,
+  onSendPrompt: (String) -> Unit = {},
+  onDismissHighlight: () -> Unit = {},
+  onConfirmDeletion: (String) -> Unit = {},
+  onConfirmUpdate: (Trip) -> Unit = {},
   onMicClick: () -> Unit,
   onCancelListenClick: () -> Unit,
   onResetClick: () -> Unit,
@@ -1471,7 +1598,7 @@ private fun ConversationalAssistantSheet(
   }
 
   Column(
-    modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp).padding(16.dp),
+    modifier = Modifier.fillMaxWidth().heightIn(max = 350.dp).imePadding().padding(16.dp),
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
     Row(
@@ -1530,7 +1657,14 @@ private fun ConversationalAssistantSheet(
         modifier = Modifier.weight(1f, fill = false),
         verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
-        items(turns, key = { it.id }) { turn -> ConversationTurnItem(turn = turn) }
+        items(turns, key = { it.id }) { turn ->
+          ConversationTurnItem(
+            turn = turn,
+            onDismissHighlight = onDismissHighlight,
+            onConfirmDeletion = onConfirmDeletion,
+            onConfirmUpdate = onConfirmUpdate,
+          )
+        }
         if (isBusy && activeStatusText != null) {
           item(key = "busy_indicator") {
             Row(
@@ -1619,35 +1753,71 @@ private fun ConversationalAssistantSheet(
         }
       }
     } else {
-      Surface(
-        shape = RoundedCornerShape(24.dp),
-        color =
-          if (isBusy) MaterialTheme.colorScheme.surfaceContainerHighest
-          else MaterialTheme.colorScheme.primary,
-        modifier = Modifier.fillMaxWidth().clickable(enabled = !isBusy, onClick = onMicClick),
+      var followUpText by remember { mutableStateOf("") }
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
       ) {
-        Row(
-          modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp, horizontal = 16.dp),
-          horizontalArrangement = Arrangement.Center,
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Icon(
-            imageVector = Icons.Default.Mic,
-            contentDescription = "Speak follow-up",
-            tint =
-              if (isBusy) MaterialTheme.colorScheme.onSurfaceVariant
-              else MaterialTheme.colorScheme.onPrimary,
-            modifier = Modifier.size(20.dp),
-          )
-          Spacer(modifier = Modifier.width(8.dp))
-          Text(
-            text = if (isBusy) "Working…" else "Ask a follow-up",
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
-            color =
-              if (isBusy) MaterialTheme.colorScheme.onSurfaceVariant
-              else MaterialTheme.colorScheme.onPrimary,
-          )
+        OutlinedTextField(
+          value = followUpText,
+          onValueChange = { followUpText = it },
+          placeholder = {
+            Text(
+              text = stringResource(R.string.assistant_followup_placeholder),
+              style = MaterialTheme.typography.bodyMedium,
+            )
+          },
+          modifier = Modifier.weight(1f),
+          singleLine = true,
+          shape = RoundedCornerShape(20.dp),
+          enabled = !isBusy,
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        if (followUpText.isNotBlank()) {
+          FilledIconButton(
+            onClick = {
+              val text = followUpText.trim()
+              if (text.isNotBlank()) {
+                followUpText = ""
+                onSendPrompt(text)
+              }
+            },
+            shape = CircleShape,
+            colors =
+              IconButtonDefaults.filledIconButtonColors(
+                containerColor = MaterialTheme.colorScheme.primary
+              ),
+            modifier = Modifier.size(44.dp),
+          ) {
+            Icon(
+              imageVector = Icons.AutoMirrored.Filled.Send,
+              contentDescription = "Send prompt",
+              tint = MaterialTheme.colorScheme.onPrimary,
+              modifier = Modifier.size(20.dp),
+            )
+          }
+        } else {
+          FilledIconButton(
+            onClick = onMicClick,
+            shape = CircleShape,
+            colors =
+              IconButtonDefaults.filledIconButtonColors(
+                containerColor =
+                  if (isBusy) MaterialTheme.colorScheme.surfaceContainerHighest
+                  else MaterialTheme.colorScheme.primary
+              ),
+            modifier = Modifier.size(44.dp),
+            enabled = !isBusy,
+          ) {
+            Icon(
+              imageVector = Icons.Default.Mic,
+              contentDescription = "Speak follow-up",
+              tint =
+                if (isBusy) MaterialTheme.colorScheme.onSurfaceVariant
+                else MaterialTheme.colorScheme.onPrimary,
+              modifier = Modifier.size(20.dp),
+            )
+          }
         }
       }
     }
@@ -1655,7 +1825,12 @@ private fun ConversationalAssistantSheet(
 }
 
 @Composable
-private fun ConversationTurnItem(turn: ConversationTurnUi) {
+private fun ConversationTurnItem(
+  turn: ConversationTurnUi,
+  onDismissHighlight: () -> Unit = {},
+  onConfirmDeletion: (String) -> Unit = {},
+  onConfirmUpdate: (Trip) -> Unit = {},
+) {
   Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
       Surface(
@@ -1683,6 +1858,15 @@ private fun ConversationTurnItem(turn: ConversationTurnUi) {
           modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
         )
       }
+    }
+
+    if (turn.highlightedEntity != null) {
+      HighlightedEntitySection(
+        highlight = turn.highlightedEntity,
+        onDismiss = onDismissHighlight,
+        onConfirmDeletion = onConfirmDeletion,
+        onConfirmUpdate = onConfirmUpdate,
+      )
     }
   }
 }

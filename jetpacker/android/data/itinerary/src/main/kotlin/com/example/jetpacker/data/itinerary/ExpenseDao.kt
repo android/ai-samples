@@ -36,4 +36,7 @@ interface ExpenseDao {
 
   @Query("SELECT * FROM expenses WHERE tripId = :tripId ORDER BY timestamp DESC")
   fun getExpensesForTrip(tripId: String): Flow<List<Expense>>
+
+  @Query("DELETE FROM expenses WHERE tripId = :tripId")
+  suspend fun deleteExpensesForTrip(tripId: String)
 }

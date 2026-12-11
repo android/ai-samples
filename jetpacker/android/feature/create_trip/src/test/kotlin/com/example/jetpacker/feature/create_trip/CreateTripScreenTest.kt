@@ -55,6 +55,8 @@ class CreateTripScreenTest {
 
         override suspend fun deleteTrip(trip: Trip) {}
 
+        override suspend fun deleteTripById(tripId: String) {}
+
         override suspend fun deleteAllTrips() {}
       }
 

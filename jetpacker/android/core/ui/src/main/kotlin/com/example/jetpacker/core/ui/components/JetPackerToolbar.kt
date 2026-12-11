@@ -177,7 +177,7 @@ fun JetPackerToolbarAction(
         }
         .clip(CircleShape)
         .clickable { onClick() }
-        .padding(horizontal = 16.dp),
+        .padding(horizontal = 12.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Icon(

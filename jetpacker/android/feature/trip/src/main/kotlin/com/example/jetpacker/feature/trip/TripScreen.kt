@@ -43,6 +43,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ConfirmationNumber
 import androidx.compose.material.icons.rounded.Description
@@ -143,6 +144,16 @@ fun TripScreen(
     )
 
   val assistantEnabled = FeatureFlags.ENABLE_TRAVEL_ASSISTANT
+  val showDocuments = FeatureFlags.ENABLE_DOCUMENTS
+  val showChatHistory = assistantEnabled && FeatureFlags.ENABLE_CHAT_HISTORY
+  LaunchedEffect(showDocuments, showChatHistory, selectedTab) {
+    if (
+      (selectedTab == TripTab.DOCUMENTS && !showDocuments) ||
+        (selectedTab == TripTab.CHAT_HISTORY && !showChatHistory)
+    ) {
+      selectedTab = TripTab.ITINERARY
+    }
+  }
   val assistantAvailableOnTab = assistantEnabled && selectedTab != TripTab.BOOKING
   val showAssistantOverlay =
     assistantAvailableOnTab && overlayState !is AssistantOverlayState.Collapsed
@@ -282,12 +293,14 @@ fun JetPackerBottomBar(
   val showExpenses = FeatureFlags.ENABLE_EXPENSE_MANAGEMENT
   val showVoiceNotes = FeatureFlags.ENABLE_VOICE_NOTES
   val showBooking = FeatureFlags.ENABLE_BOOKING_ASSISTANT
+  val showChatHistory = FeatureFlags.ENABLE_TRAVEL_ASSISTANT && FeatureFlags.ENABLE_CHAT_HISTORY
   val visibleTabCount =
     1 +
       (if (showDocuments) 1 else 0) +
       (if (showExpenses) 1 else 0) +
       (if (showVoiceNotes) 1 else 0) +
-      (if (showBooking) 1 else 0)
+      (if (showBooking) 1 else 0) +
+      (if (showChatHistory) 1 else 0)
   val maxToolbarWidth =
     when {
       visibleTabCount <= 2 -> if (fabConfig != null) 240.dp else 300.dp
@@ -350,6 +363,14 @@ fun JetPackerBottomBar(
             onClick = { onTabSelected(TripTab.BOOKING) },
             icon = Icons.Rounded.ConfirmationNumber,
             contentDescription = "Booking Assistant",
+          )
+        }
+        if (showChatHistory) {
+          JetPackerToolbarAction(
+            selected = selectedTab == TripTab.CHAT_HISTORY,
+            onClick = { onTabSelected(TripTab.CHAT_HISTORY) },
+            icon = Icons.AutoMirrored.Rounded.Chat,
+            contentDescription = "Chat History",
           )
         }
       }

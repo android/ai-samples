@@ -694,7 +694,6 @@ class AddExpenseTool(
         is String -> amt.toDoubleOrNull() ?: 0.0
         else -> 0.0
       }
-    val currency = normalizeCurrency(args["currency"]?.toString(), title)
     val category =
       args["category"]?.toString()?.takeIf { it.isNotBlank() } ?: inferExpenseCategory(title)
     val tripId = args["tripId"]?.toString()?.takeIf { it.isNotBlank() }
@@ -726,25 +725,14 @@ class AddExpenseTool(
       }
 
     if (trip == null) {
-      val fallbackTrip =
-        DummyData.trips.find { dt ->
-          (!tripId.isNullOrBlank() && dt.id == tripId) ||
-            (!tripHint.isNullOrBlank() &&
-              (dt.id == tripHint ||
-                dt.location.contains(tripHint, ignoreCase = true) ||
-                dt.title.contains(tripHint, ignoreCase = true))) ||
-            (title.contains(dt.location.substringBefore(','), ignoreCase = true) ||
-              title.contains(dt.title, ignoreCase = true)) ||
-            (!activeTripId.isNullOrBlank() && dt.id == activeTripId)
-        }
-      if (fallbackTrip != null) {
-        tripDao.insertTrips(listOf(fallbackTrip))
-        trip = fallbackTrip
-      } else {
-        trip = trips.firstOrNull()
-      }
+      trip = trips.firstOrNull()
     }
     val targetTripId = trip?.id ?: tripId ?: activeTripId ?: "2026-1"
+    val fallbackCurrency =
+      trip?.currency?.takeIf { it.isNotBlank() }
+        ?: DummyData.trips.find { it.id == targetTripId }?.currency
+        ?: "USD"
+    val currency = normalizeCurrency(args["currency"]?.toString(), title, fallbackCurrency)
 
     val recentExpenses = expenseDao.getExpensesForTrip(targetTripId).first()
     val now = System.currentTimeMillis()
@@ -793,7 +781,11 @@ class AddExpenseTool(
     )
   }
 
-  private fun normalizeCurrency(raw: String?, titleHint: String = ""): String {
+  private fun normalizeCurrency(
+    raw: String?,
+    titleHint: String = "",
+    fallbackCurrency: String = "USD",
+  ): String {
     val combined = "${raw.orEmpty().trim()} $titleHint".lowercase()
     val token = raw?.trim()?.uppercase()
     if (token in setOf("USD", "EUR", "JPY", "GBP", "CHF", "CAD", "AUD", "KRW")) {
@@ -807,7 +799,7 @@ class AddExpenseTool(
       combined.contains("chf") || combined.contains("franc") -> "CHF"
       combined.contains("krw") || combined.contains("won") || combined.contains("₩") -> "KRW"
       !token.isNullOrBlank() && token.length == 3 -> token
-      else -> "USD"
+      else -> fallbackCurrency.trim().uppercase().ifBlank { "USD" }
     }
   }
 
@@ -963,23 +955,7 @@ class AddItineraryEventTool(
       }
 
     if (trip == null) {
-      val fallbackTrip =
-        DummyData.trips.find { dt ->
-          (!tripId.isNullOrBlank() && dt.id == tripId) ||
-            (!tripHint.isNullOrBlank() &&
-              (dt.id == tripHint ||
-                dt.location.contains(tripHint, ignoreCase = true) ||
-                dt.title.contains(tripHint, ignoreCase = true))) ||
-            (title.contains(dt.location.substringBefore(','), ignoreCase = true) ||
-              title.contains(dt.title, ignoreCase = true)) ||
-            (!activeTripId.isNullOrBlank() && dt.id == activeTripId)
-        }
-      if (fallbackTrip != null) {
-        tripDao.insertTrips(listOf(fallbackTrip))
-        trip = fallbackTrip
-      } else {
-        trip = allTrips.firstOrNull()
-      }
+      trip = allTrips.firstOrNull()
     }
     val targetTripId = trip?.id ?: tripId ?: activeTripId ?: "2026-4"
     val defaultLoc = trip?.location ?: "Tokyo, Japan"
@@ -1326,28 +1302,56 @@ class GetExpensesTool(
         ?: activeTripIdProvider()?.takeIf { it.isNotBlank() }
         ?: tripDao.getAllTrips().first().firstOrNull()?.id
         ?: "2026-4"
+    val trip = tripDao.getTripById(tripId).first() ?: DummyData.trips.find { it.id == tripId }
+    val tripCurrency = trip?.currency?.trim()?.uppercase()?.ifBlank { "USD" } ?: "USD"
+    val totalBudget = trip?.budget ?: 2000.0
+    val currencySymbol =
+      when (tripCurrency) {
+        "USD" -> "$"
+        "EUR" -> "€"
+        "GBP" -> "£"
+        "JPY" -> "¥"
+        "KRW" -> "₩"
+        else -> "$tripCurrency "
+      }
+    fun usdRate(code: String): Double =
+      when (code.trim().uppercase()) {
+        "USD" -> 1.0
+        "EUR" -> 1.08
+        "GBP" -> 1.27
+        "JPY" -> 0.0067
+        "KRW" -> 0.00075
+        else -> 1.0
+      }
+
     val expenses = expenseDao.getExpensesForTrip(tripId).first()
-    val totalSpentUsd =
+    val tripUsdRate = usdRate(tripCurrency)
+    val totalSpent =
       kotlin.math.round(
         expenses.sumOf {
-          val rate =
-            when (it.currency.uppercase()) {
-              "USD" -> 1.0
-              "EUR" -> 1.08
-              "GBP" -> 1.27
-              "JPY" -> 0.0067
-              else -> 1.0
-            }
-          it.amount * rate
+          val expenseCurrency = it.currency.trim().uppercase()
+          if (expenseCurrency == tripCurrency) {
+            it.amount
+          } else {
+            (it.amount * usdRate(expenseCurrency)) / tripUsdRate
+          }
         } * 100.0
       ) / 100.0
-    val remainingBudgetUsd = kotlin.math.round((2000.0 - totalSpentUsd) * 100.0) / 100.0
+    val totalSpentUsd =
+      kotlin.math.round(expenses.sumOf { it.amount * usdRate(it.currency) } * 100.0) / 100.0
+    val remainingBudget = kotlin.math.round((totalBudget - totalSpent) * 100.0) / 100.0
+    val remainingBudgetUsd =
+      kotlin.math.round(((totalBudget * tripUsdRate) - totalSpentUsd) * 100.0) / 100.0
     val remainingBudgetJpy = kotlin.math.round(remainingBudgetUsd * 150.0)
     return mapOf(
       "tripId" to tripId,
+      "currency" to tripCurrency,
       "count" to expenses.size,
+      "totalSpent" to totalSpent,
+      "totalBudget" to totalBudget,
+      "remainingBudget" to remainingBudget,
       "totalSpentUsd" to totalSpentUsd,
-      "totalBudgetUsd" to 2000.0,
+      "totalBudgetUsd" to totalBudget * tripUsdRate,
       "remainingBudgetUsd" to remainingBudgetUsd,
       "remainingBudgetJpy" to remainingBudgetJpy,
       "expenses" to
@@ -1361,7 +1365,7 @@ class GetExpensesTool(
           )
         },
       "message" to
-        "Found ${expenses.size} expenses totaling $$totalSpentUsd USD out of $2,000.00 budget ($$remainingBudgetUsd USD / ¥$remainingBudgetJpy JPY remaining).",
+        "Found ${expenses.size} expenses totaling $currencySymbol$totalSpent $tripCurrency out of $currencySymbol$totalBudget $tripCurrency budget ($currencySymbol$remainingBudget $tripCurrency remaining).",
     )
   }
 }
@@ -1558,7 +1562,172 @@ class GetEventDetailsTool(
   }
 }
 
+
+/** Tool to propose deleting a trip with a confirmation highlight. */
+class ProposeDeleteTripTool(
+  private val tripDao: TripDao,
+  private val eventDao: EventDao,
+  private val expenseDao: ExpenseDao?,
+  private val activeTripIdProvider: () -> String? = { null },
+) : TravelDaoAgentTool(
+    name = "proposeDeleteTrip",
+    description = "Proposes deleting an entire trip and all its associated events and expenses.",
+  ) {
+  override val parametersSchema =
+    FunctionSchema(
+      type = FunctionType.OBJECT,
+      properties = mapOf(
+        "tripId" to FunctionSchema(
+          type = FunctionType.STRING,
+          description = "The unique identifier of the trip to delete. Leave empty to use the active trip."
+        ),
+        "tripTitle" to FunctionSchema(
+          type = FunctionType.STRING,
+          description = "Optional title or keyword to find the trip if tripId is not known."
+        )
+      )
+    )
+
+  override suspend fun execute(args: Map<String, Any>): Map<String, Any> {
+    val tripId = args["tripId"]?.toString()?.takeIf { it.isNotBlank() }
+    val tripHint = args["tripTitle"]?.toString()
+    val activeId = activeTripIdProvider()
+    
+    val allTrips = tripDao.getAllTrips().first()
+    val trip = allTrips.find { dt ->
+      (!tripId.isNullOrBlank() && dt.id == tripId) ||
+      (!tripHint.isNullOrBlank() && (dt.id == tripHint || dt.location.contains(tripHint, ignoreCase = true) || dt.title.contains(tripHint, ignoreCase = true))) ||
+      (!activeId.isNullOrBlank() && dt.id == activeId)
+    } ?: (if (tripId.isNullOrBlank() && tripHint.isNullOrBlank()) allTrips.firstOrNull() else null)
+    
+    if (trip == null) {
+      return mapOf("status" to "ERROR", "message" to "No trip found to delete.")
+    }
+    
+    val events = eventDao.getEventsForTrip(trip.id).first()
+    val expenses = expenseDao?.getExpensesForTrip(trip.id)?.first() ?: emptyList()
+    
+    return mapOf(
+      "status" to "PENDING_CONFIRMATION",
+      "tripId" to trip.id,
+      "tripTitle" to trip.title,
+      "eventCount" to events.size,
+      "expenseCount" to expenses.size,
+      "message" to "Are you sure you want to delete ${trip.title}? This will also delete ${events.size} events and ${expenses.size} expenses."
+    )
+  }
+}
+
+/** Tool to propose updating a trip with a confirmation highlight. */
+class ProposeUpdateTripTool(
+  private val tripDao: TripDao,
+  private val activeTripIdProvider: () -> String? = { null },
+) : TravelDaoAgentTool(
+    name = "proposeUpdateTrip",
+    description = "Proposes updating fields of an existing trip like title, budget, dates or participants. Computes proposed changes for confirmation.",
+  ) {
+  override val parametersSchema =
+    FunctionSchema(
+      type = FunctionType.OBJECT,
+      properties = mapOf(
+        "tripId" to FunctionSchema(
+          type = FunctionType.STRING,
+          description = "The unique identifier of the trip to update."
+        ),
+        "tripTitleHint" to FunctionSchema(
+          type = FunctionType.STRING,
+          description = "Optional title or keyword to find the trip if tripId is not known."
+        ),
+        "newTitle" to FunctionSchema(
+          type = FunctionType.STRING,
+          description = "The new title for the trip."
+        ),
+        "newBudget" to FunctionSchema(
+          type = FunctionType.STRING,
+          description = "The new budget string for the trip."
+        ),
+        "newStartDate" to FunctionSchema(
+          type = FunctionType.STRING,
+          description = "The new start date (YYYY-MM-DD)."
+        ),
+        "newEndDate" to FunctionSchema(
+          type = FunctionType.STRING,
+          description = "The new end date (YYYY-MM-DD)."
+        ),
+        "newParticipants" to FunctionSchema(
+          type = FunctionType.STRING,
+          description = "Comma separated list of new participants."
+        )
+      )
+    )
+
+  override suspend fun execute(args: Map<String, Any>): Map<String, Any> {
+    val tripId = args["tripId"]?.toString()?.takeIf { it.isNotBlank() }
+    val tripHint = args["tripTitleHint"]?.toString()
+    val activeId = activeTripIdProvider()
+    
+    val allTrips = tripDao.getAllTrips().first()
+    val trip = allTrips.find { dt ->
+      (!tripId.isNullOrBlank() && dt.id == tripId) ||
+      (!tripHint.isNullOrBlank() && (dt.id == tripHint || dt.location.contains(tripHint, ignoreCase = true) || dt.title.contains(tripHint, ignoreCase = true))) ||
+      (!activeId.isNullOrBlank() && dt.id == activeId)
+    } ?: (if (tripId.isNullOrBlank() && tripHint.isNullOrBlank()) allTrips.firstOrNull() else null)
+    
+    if (trip == null) {
+      return mapOf("status" to "ERROR", "message" to "No trip found to update.")
+    }
+    
+    val newTitle = args["newTitle"]?.toString()
+    val newBudget = args["newBudget"]?.toString()
+    val newStartDate = args["newStartDate"]?.toString()
+    val newEndDate = args["newEndDate"]?.toString()
+    val newParticipants = args["newParticipants"]?.toString()?.split(",")?.map { it.trim() }?.filter { it.isNotBlank() }
+    
+    val changes = mutableMapOf<String, Any>()
+    
+    
+    var proposedTrip = trip
+    if (!newTitle.isNullOrBlank() && newTitle != trip.title) {
+       changes["title"] = mapOf("old" to trip.title, "new" to newTitle)
+       proposedTrip = proposedTrip.copy(title = newTitle)
+    }
+    if (!newBudget.isNullOrBlank() && newBudget.toDoubleOrNull() != trip.budget) {
+       changes["budget"] = mapOf("old" to trip.budget.toString(), "new" to newBudget)
+       proposedTrip = proposedTrip.copy(budget = newBudget.toDoubleOrNull() ?: trip.budget)
+    }
+    if (!newStartDate.isNullOrBlank()) {
+       val startTs = try { java.text.SimpleDateFormat("yyyy-MM-dd").parse(newStartDate)?.time ?: trip.startDate } catch (e: Exception) { trip.startDate }
+       if (startTs != trip.startDate) {
+          changes["startDate"] = mapOf("old" to trip.startDate.toString(), "new" to newStartDate)
+          proposedTrip = proposedTrip.copy(startDate = startTs)
+       }
+    }
+    if (!newEndDate.isNullOrBlank()) {
+       val endTs = try { java.text.SimpleDateFormat("yyyy-MM-dd").parse(newEndDate)?.time ?: trip.endDate } catch (e: Exception) { trip.endDate }
+       if (endTs != trip.endDate) {
+          changes["endDate"] = mapOf("old" to trip.endDate.toString(), "new" to newEndDate)
+          proposedTrip = proposedTrip.copy(endDate = endTs)
+       }
+    }
+    if (newParticipants != null && newParticipants != trip.participants) {
+       changes["participants"] = mapOf("old" to trip.participants.joinToString(", "), "new" to newParticipants.joinToString(", "))
+       proposedTrip = proposedTrip.copy(participants = newParticipants)
+    }
+
+    
+    return mapOf(
+      "status" to "PENDING_CONFIRMATION",
+      "tripId" to trip.id,
+      "tripTitle" to trip.title,
+      "changes" to changes,
+      "proposedTrip" to proposedTrip,
+      "message" to "Please review the proposed changes."
+    )
+  }
+}
+
 /** Aggregates Room-backed travel tools for injection into the Agent. */
+
 class TravelDaoTools(
   val getFlightItinerary: GetFlightItineraryTool,
   val getTravelDocument: GetTravelDocumentTool,
@@ -1572,6 +1741,8 @@ class TravelDaoTools(
   val getExpenses: GetExpensesTool? = null,
   val getItinerary: GetItineraryTool? = null,
   val getEventDetails: GetEventDetailsTool? = null,
+  val proposeDeleteTrip: ProposeDeleteTripTool? = null,
+  val proposeUpdateTrip: ProposeUpdateTripTool? = null,
 ) {
   constructor(
     eventDao: EventDao,
@@ -1599,6 +1770,8 @@ class TravelDaoTools(
     getExpenses = expenseDao?.let { GetExpensesTool(it, tripDao, activeTripIdProvider) },
     getItinerary = GetItineraryTool(eventDao, tripDao, activeTripIdProvider),
     getEventDetails = GetEventDetailsTool(eventDao, tourDetailDao),
+    proposeDeleteTrip = ProposeDeleteTripTool(tripDao, eventDao, expenseDao, activeTripIdProvider),
+    proposeUpdateTrip = ProposeUpdateTripTool(tripDao, activeTripIdProvider),
   )
 
   fun asList(): List<TravelDaoAgentTool> = buildList {
@@ -1612,5 +1785,7 @@ class TravelDaoTools(
     getExpenses?.let { add(it) }
     getItinerary?.let { add(it) }
     getEventDetails?.let { add(it) }
+    proposeDeleteTrip?.let { add(it) }
+    proposeUpdateTrip?.let { add(it) }
   }
 }

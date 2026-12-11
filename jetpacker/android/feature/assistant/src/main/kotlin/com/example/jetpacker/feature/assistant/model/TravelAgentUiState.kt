@@ -84,6 +84,20 @@ sealed interface HighlightedEntity {
     val eventLocation: String? = null,
     val tripTitle: String? = null,
   ) : HighlightedEntity
+
+  data class TripDeletionConfirmationHighlight(
+    val tripId: String,
+    val tripTitle: String,
+    val eventCount: Int,
+    val expenseCount: Int,
+  ) : HighlightedEntity
+
+  data class TripModificationHighlight(
+    val tripId: String,
+    val tripTitle: String,
+    val changes: Map<String, Pair<String, String>>,
+    val proposedTrip: com.example.jetpacker.data.trips.Trip,
+  ) : HighlightedEntity
 }
 
 /** High-level domain category used to pick friendly icons & colors — never exposed as code. */

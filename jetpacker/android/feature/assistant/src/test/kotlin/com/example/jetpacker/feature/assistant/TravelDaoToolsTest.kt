@@ -37,9 +37,12 @@ import com.example.jetpacker.feature.assistant.tools.AddItineraryEventTool
 import com.example.jetpacker.feature.assistant.tools.AddVoiceNoteTool
 import com.example.jetpacker.feature.assistant.tools.CheckDocumentValidityTool
 import com.example.jetpacker.feature.assistant.tools.GetEventDetailsTool
+import com.example.jetpacker.feature.assistant.tools.GetExpensesTool
 import com.example.jetpacker.feature.assistant.tools.GetFlightItineraryTool
 import com.example.jetpacker.feature.assistant.tools.GetTravelDocumentTool
 import com.example.jetpacker.feature.assistant.tools.SearchTripTool
+import com.example.jetpacker.feature.assistant.tools.ProposeDeleteTripTool
+import com.example.jetpacker.feature.assistant.tools.ProposeUpdateTripTool
 import com.google.common.truth.Truth.assertThat
 import java.time.LocalDate
 import java.time.ZoneId
@@ -64,6 +67,8 @@ class TravelDaoToolsTest {
   private lateinit var eventDetailsTool: GetEventDetailsTool
   private lateinit var voiceNoteTool: AddVoiceNoteTool
   private lateinit var searchTripTool: SearchTripTool
+  private lateinit var proposeDeleteTripTool: ProposeDeleteTripTool
+  private lateinit var proposeUpdateTripTool: ProposeUpdateTripTool
 
   @Before
   fun setUp() {
@@ -80,6 +85,8 @@ class TravelDaoToolsTest {
     eventDetailsTool = GetEventDetailsTool(fakeEventDao)
     voiceNoteTool = AddVoiceNoteTool(fakeEventDao, fakeTripDao)
     searchTripTool = SearchTripTool(fakeTripDao)
+    proposeDeleteTripTool = ProposeDeleteTripTool(fakeTripDao, fakeEventDao, fakeExpenseDao)
+    proposeUpdateTripTool = ProposeUpdateTripTool(fakeTripDao)
   }
 
   @Test
@@ -337,6 +344,76 @@ class TravelDaoToolsTest {
   }
 
   @Test
+  fun getEventDetailsTool_returnsLondonMuseumAdmissionAndTips() = runTest {
+    val result = eventDetailsTool.execute(mapOf("eventId" to "lon_5"))
+
+    assertThat(result["status"]).isEqualTo("SUCCESS")
+    assertThat(result["eventId"]).isEqualTo("lon_5")
+    assertThat(result["title"]).isEqualTo("Tate Modern Museum Visit")
+    assertThat(result["admissionPrice"]).isEqualTo("£25")
+    val tips = result["tips"] as List<*>
+    assertThat(tips).contains("Exhibition ticket is £25")
+  }
+
+  @Test
+  fun addExpenseTool_defaultsCurrencyToTripCurrencyWhenOmitted() = runTest {
+    val londonTrip =
+      Trip(
+        id = "2026-5",
+        title = "DC London '26",
+        location = "London, UK",
+        startDate = 1000L,
+        endDate = 2000L,
+        budget = 1500.0,
+        currency = "GBP",
+      )
+    fakeTripDao.trips.add(londonTrip)
+
+    val result =
+      expenseTool.execute(
+        mapOf("tripId" to "2026-5", "title" to "Tate Modern Museum Visit", "amount" to 25.0)
+      )
+
+    assertThat(result["status"]).isEqualTo("SUCCESS")
+    assertThat(result["currency"]).isEqualTo("GBP")
+    assertThat(fakeExpenseDao.expenses.first().currency).isEqualTo("GBP")
+  }
+
+  @Test
+  fun getExpensesTool_usesTripBudgetAndCurrency() = runTest {
+    val londonTrip =
+      Trip(
+        id = "2026-5",
+        title = "DC London '26",
+        location = "London, UK",
+        startDate = 1000L,
+        endDate = 2000L,
+        budget = 1500.0,
+        currency = "GBP",
+      )
+    fakeTripDao.trips.add(londonTrip)
+    fakeExpenseDao.expenses.add(
+      Expense(
+        tripId = "2026-5",
+        title = "Tate Modern Museum Visit",
+        amount = 25.0,
+        currency = "GBP",
+        category = "Culture",
+        timestamp = 1500L,
+      )
+    )
+
+    val getExpensesTool = GetExpensesTool(fakeExpenseDao, fakeTripDao)
+    val result = getExpensesTool.execute(mapOf("tripId" to "2026-5"))
+
+    assertThat(result["currency"]).isEqualTo("GBP")
+    assertThat(result["totalBudget"]).isEqualTo(1500.0)
+    assertThat(result["totalSpent"]).isEqualTo(25.0)
+    assertThat(result["remainingBudget"]).isEqualTo(1475.0)
+    assertThat(result["message"].toString()).contains("£1475.0 GBP remaining")
+  }
+
+  @Test
   fun addVoiceNoteTool_matchesAirportFlightEventAndInsertsVoiceNote() = runTest {
     val trip =
       Trip(
@@ -389,6 +466,76 @@ class TravelDaoToolsTest {
     val first = trips.first() as Map<*, *>
     assertThat(first["id"]).isEqualTo("2026-4")
   }
+
+  @Test
+  fun proposeDeleteTripTool_returnsPendingConfirmationWithCounts() = runTest {
+    val trip =
+      Trip(
+        id = "trip-berlin",
+        title = "Trip to Berlin",
+        location = "Berlin",
+        startDate = 1000L,
+        endDate = 2000L,
+      )
+    fakeTripDao.trips.add(trip)
+    fakeEventDao.events["trip-berlin"] = listOf(
+      TimelineEvent(
+        id = "ev-1",
+        tripId = "trip-berlin",
+        type = EventType.ACTIVITY,
+        title = "Visit Brandenburg Gate",
+        timestamp = 1200L,
+        location = "Berlin",
+      )
+    )
+    fakeExpenseDao.expenses.add(
+      Expense(
+        id = "exp-1",
+        tripId = "trip-berlin",
+        amount = 50.0,
+        title = "Museum Ticket",
+        category = "Sightseeing",
+        currency = "EUR",
+        timestamp = 1300L,
+      )
+    )
+
+    val result = proposeDeleteTripTool.execute(mapOf("tripId" to "trip-berlin"))
+
+    assertThat(result["status"]).isEqualTo("PENDING_CONFIRMATION")
+    assertThat(result["tripId"]).isEqualTo("trip-berlin")
+    assertThat(result["tripTitle"]).isEqualTo("Trip to Berlin")
+    assertThat(result["eventCount"]).isEqualTo(1)
+    assertThat(result["expenseCount"]).isEqualTo(1)
+  }
+
+  @Test
+  fun proposeUpdateTripTool_returnsPendingConfirmationWithChanges() = runTest {
+    val trip =
+      Trip(
+        id = "trip-berlin",
+        title = "Trip to Berlin",
+        location = "Berlin",
+        startDate = 1000L,
+        endDate = 2000L,
+        budget = 1000.0,
+      )
+    fakeTripDao.trips.add(trip)
+
+    val result = proposeUpdateTripTool.execute(
+      mapOf(
+        "tripId" to "trip-berlin",
+        "newBudget" to "2500",
+        "newTitle" to "Berlin Summer Trip",
+      )
+    )
+
+    assertThat(result["status"]).isEqualTo("PENDING_CONFIRMATION")
+    assertThat(result["tripId"]).isEqualTo("trip-berlin")
+    val proposedTrip = result["proposedTrip"] as Trip
+    assertThat(proposedTrip.budget).isEqualTo(2500.0)
+    assertThat(proposedTrip.title).isEqualTo("Berlin Summer Trip")
+  }
 }
 
 private class FakeTripDao : TripDao {
@@ -413,6 +560,7 @@ private class FakeTripDao : TripDao {
   override suspend fun deleteAllTrips() {
     trips.clear()
   }
+    override suspend fun deleteTripById(tripId: String) {}
 }
 
 private class FakeTravelDocumentDao : TravelDocumentDao {
@@ -464,6 +612,7 @@ private class FakeTravelDocumentDao : TravelDocumentDao {
   override suspend fun deleteAllDocuments() {
     documents.clear()
   }
+    override suspend fun unlinkDocumentsFromTrip(tripId: String) {}
 }
 
 private class FakeEventDao : EventDao {
@@ -553,6 +702,7 @@ private class FakeEventDao : EventDao {
   override suspend fun deleteVoiceNoteById(id: String) {
     voiceNotes.removeAll { it.id == id }
   }
+    override suspend fun deleteVoiceNotesForTrip(tripId: String) {}
 }
 
 private class FakeExpenseDao : ExpenseDao {
@@ -574,4 +724,5 @@ private class FakeExpenseDao : ExpenseDao {
   override suspend fun deleteAllExpenses() {
     expenses.clear()
   }
+    override suspend fun deleteExpensesForTrip(tripId: String) {}
 }

@@ -266,7 +266,16 @@ fun DeleteTripSheet(trip: Trip, onConfirm: () -> Unit, onDismiss: () -> Unit) {
         shape = MaterialTheme.shapes.large,
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
       ) {
-        val model = trip.imageUri ?: trip.imageRes
+        val context = LocalContext.current
+        val safeRes =
+          remember(trip.id, trip.imageRes) {
+            com.example.jetpacker.core.ui.resolveValidDrawableRes(
+              context,
+              trip.imageRes,
+              DummyData.trips.find { it.id == trip.id }?.imageRes,
+            )
+          }
+        val model = trip.imageUri ?: safeRes
         AsyncImage(
           model = model,
           placeholder = (model as? Int)?.let { painterResource(it) },

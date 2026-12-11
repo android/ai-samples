@@ -18,6 +18,7 @@ package com.example.jetpacker.data.db
 
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import androidx.room.withTransaction
 import com.example.jetpacker.data.itinerary.ActivityDetail
 import com.example.jetpacker.data.itinerary.AssistantConversation
 import com.example.jetpacker.data.itinerary.AssistantConversationDao
@@ -73,4 +74,17 @@ abstract class JetPackerDatabase : RoomDatabase() {
   abstract fun travelDocumentDao(): TravelDocumentDao
 
   abstract fun assistantConversationDao(): AssistantConversationDao
+
+  suspend fun deleteTripCascade(tripId: String) {
+    withTransaction {
+      tourDetailDao().deleteTourDetailsForTrip(tripId)
+      eventDao().deleteEventsForTrip(tripId)
+      dayThemeDao().deleteThemesForTrip(tripId)
+      expenseDao().deleteExpensesForTrip(tripId)
+      eventDao().deleteVoiceNotesForTrip(tripId)
+      assistantConversationDao().deleteAllForTrip(tripId)
+      travelDocumentDao().unlinkDocumentsFromTrip(tripId)
+      tripDao().deleteTripById(tripId)
+    }
+  }
 }

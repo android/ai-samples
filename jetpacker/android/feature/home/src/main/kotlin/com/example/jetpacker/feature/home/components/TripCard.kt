@@ -67,6 +67,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -79,6 +80,8 @@ import com.example.jetpacker.core.ui.AdsIconBadgeLight
 import com.example.jetpacker.core.ui.JetPackerTheme
 import com.example.jetpacker.core.ui.R as CoreUiR
 import com.example.jetpacker.core.ui.SekuyaFontFamily
+import com.example.jetpacker.core.ui.resolveValidDrawableRes
+import com.example.jetpacker.data.trips.DummyData
 import com.example.jetpacker.data.trips.Trip
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -186,9 +189,18 @@ fun TripCard(
         alignItems(FlexAlignItems.Stretch)
       },
     ) {
-      val hasImage = trip.imageUri != null || (trip.imageRes != null && trip.imageRes != 0)
+      val context = LocalContext.current
+      val safeImageRes =
+        remember(trip.id, trip.imageRes) {
+          resolveValidDrawableRes(
+            context,
+            trip.imageRes,
+            DummyData.trips.find { it.id == trip.id }?.imageRes,
+          )
+        }
+      val hasImage = trip.imageUri != null || (safeImageRes != null && safeImageRes != 0)
       if (hasImage) {
-        val model = trip.imageUri ?: trip.imageRes
+        val model = trip.imageUri ?: safeImageRes
         val imageShape = RoundedCornerShape(32.dp)
         val imageModifier =
           if (useHorizontalLayout) {

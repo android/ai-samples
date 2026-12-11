@@ -42,7 +42,7 @@ python3 -m venv .venv
 source .venv/bin/activate
 
 echo "Installing server dependencies inside virtualenv..."
-python3 -m pip install --quiet --extra-index-url https://pypi.org/simple fastapi uvicorn pydantic
+python3 -m pip install --quiet --require-hashes -r "$(dirname "${BASH_SOURCE[0]}")/server/requirements.txt"
 
 echo "[4/4] Starting local server..."
 echo "The server will run on port 8000. Press Ctrl+C to stop."
