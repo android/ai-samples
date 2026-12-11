@@ -29,6 +29,7 @@ import com.example.jetpacker.feature.assistant.documents.DocumentSemanticSearch
 import com.google.common.truth.Truth.assertThat
 import com.google.mlkit.genai.common.DownloadStatus
 import com.google.mlkit.genai.common.FeatureStatus
+import com.google.mlkit.genai.embedding.CountTokensResponse
 import com.google.mlkit.genai.embedding.EmbeddingMetadata
 import com.google.mlkit.genai.embedding.EmbeddingModel
 import com.google.mlkit.genai.embedding.EmbeddingRequest
@@ -286,7 +287,7 @@ class DocumentSemanticSearchTest {
     semanticSearch.ensureIndexUpToDate()
 
     val seeded = documentDao.documents.toList()
-    assertThat(seeded).hasSize(8)
+    assertThat(seeded).hasSize(9)
     assertThat(seeded.map { it.mimeType }.toSet())
       .containsExactly("text/plain", "application/pdf", "message/rfc822", "image/jpeg")
 
@@ -361,6 +362,9 @@ private class FakeEmbeddingModel(private val supportedModalities: List<Int>) : E
 
   override suspend fun getTokenLimit(): Int = 256
 
+  override suspend fun countTokens(request: EmbeddingRequest): CountTokensResponse =
+    CountTokensResponse(totalTokens = 16)
+
   override suspend fun generateEmbedding(request: EmbeddingRequest): EmbeddingResult {
     lastRequest = request
     return EmbeddingResult(
@@ -428,4 +432,5 @@ private class FakeSemanticSearchDocumentDao : TravelDocumentDao {
   override suspend fun deleteAllDocuments() {
     documents.clear()
   }
+    override suspend fun unlinkDocumentsFromTrip(tripId: String) {}
 }

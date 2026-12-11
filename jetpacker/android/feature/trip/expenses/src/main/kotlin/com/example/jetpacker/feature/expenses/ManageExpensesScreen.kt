@@ -146,6 +146,15 @@ object CurrencyConverter {
     return amount * rate
   }
 
+  fun convert(amount: Double, fromCurrency: String, toCurrency: String): Double {
+    val from = fromCurrency.trim().uppercase()
+    val to = toCurrency.trim().uppercase()
+    if (from == to || from.isEmpty() || to.isEmpty()) return amount
+    val toRate = rates[to] ?: 1.0
+    if (toRate == 0.0) return amount
+    return convertToUsd(amount, from) / toRate
+  }
+
   fun getSymbol(currency: String): String {
     return when (currency.trim().uppercase()) {
       "USD" -> "$"
@@ -206,8 +215,8 @@ fun ManageExpensesScreen(
   var expenseToDelete by remember { mutableStateOf<Expense?>(null) }
 
   val totalSpent =
-    remember(expenses) {
-      expenses.sumOf { CurrencyConverter.convertToUsd(it.amount, it.currency) }
+    remember(expenses, currency) {
+      expenses.sumOf { CurrencyConverter.convert(it.amount, it.currency, currency) }
     }
 
   val isProcessing = remember { mutableStateOf(false) }

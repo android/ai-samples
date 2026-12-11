@@ -25,6 +25,7 @@ import com.example.jetpacker.feature.assistant.model.ActionStepCategory
 import com.example.jetpacker.feature.assistant.model.ActionStepStatus
 import com.example.jetpacker.feature.assistant.model.ConversationTurnUi
 import com.example.jetpacker.feature.assistant.model.UserActionStep
+import com.google.mlkit.genai.agent.AgentSessionStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.UUID
 import javax.inject.Inject
@@ -37,6 +38,7 @@ class ChatHistoryViewModel
 @Inject
 constructor(
   private val conversationDao: AssistantConversationDao,
+  private val sessionStore: AgentSessionStore? = null,
 ) : ViewModel() {
 
   fun getConversations(tripId: String): Flow<List<AssistantConversation>> {
@@ -47,6 +49,7 @@ constructor(
     viewModelScope.launch {
       try {
         conversationDao.deleteConversationById(id)
+        sessionStore?.delete(id)
       } catch (e: Exception) {
         Log.e("ChatHistoryViewModel", "Failed to delete conversation $id", e)
       }
@@ -56,7 +59,9 @@ constructor(
   fun clearAll(tripId: String) {
     viewModelScope.launch {
       try {
+        val existing = conversationDao.getConversationsForTrip(tripId).first()
         conversationDao.deleteAllForTrip(tripId)
+        existing.forEach { conversation -> sessionStore?.delete(conversation.id) }
       } catch (e: Exception) {
         Log.e("ChatHistoryViewModel", "Failed to clear all conversations for trip $tripId", e)
       }

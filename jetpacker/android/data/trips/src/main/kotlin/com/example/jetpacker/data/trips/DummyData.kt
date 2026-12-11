@@ -39,6 +39,7 @@ object DummyData {
   private val dublinBase = Instant.parse("2026-08-14T10:00:00Z").toEpochMilli()
   private val parisBase = Instant.parse("2026-11-10T10:00:00Z").toEpochMilli()
   private val tokyoBase = Instant.parse("2026-12-10T10:00:00Z").toEpochMilli()
+  private val londonBase = Instant.parse("2026-12-08T08:00:00Z").toEpochMilli()
 
   val trips =
     listOf(
@@ -115,6 +116,21 @@ object DummyData {
             "**Useful Phrases**\n* Konnichiwa (こんにちは) - Hello\n* Arigatou gozaimasu (ありがとうございます) - Thank you",
         budget = 300000.0,
         currency = "JPY",
+      ),
+      Trip(
+        "2026-5",
+        "DC London '26",
+        "London, UK",
+        londonBase,
+        londonBase + 5 * dayMillis + 14 * hourMillis,
+        R.drawable.img_london,
+        participants = listOf("Alice", "Charlie", "Eva"),
+        tripSummaryAndTips =
+          "Arriving on the morning Eurostar at St Pancras for a week combining a coworking day in King's Cross, West End theatre, a Tate Modern exhibition, and Droidcon London '26.\n\n" +
+            "**Tip**\nTap contactless or Google Wallet directly on Tube, bus, and riverboat gates around King's Cross and Bankside.\n\n" +
+            "**Key Spots**\n* Pancras Hub Coworking (King's Cross)\n* Fortune Theatre (Covent Garden)\n* Tate Modern (Bankside)",
+        budget = 1500.0,
+        currency = "GBP",
       ),
     )
 
@@ -1357,8 +1373,257 @@ object DummyData {
       )
     )
 
+    // 7. Droidcon London '26 (2026-5) - Tue Dec 8 to Sun Dec 13, 2026
+    events.addAll(
+      listOf(
+        // Day 1 (Tue, Dec 08): Morning Eurostar arrival, hotel check-in, West End show
+        TimelineEvent(
+          id = "lon_1",
+          tripId = "2026-5",
+          type = EventType.TRANSPORTATION,
+          timestamp = londonBase + 1 * hourMillis,
+          title = "Eurostar: Paris > London",
+          location = "London St Pancras International",
+          extraInfo = "ES 9015",
+          description =
+            "Morning Eurostar ES 9015 arriving from Paris Gare du Nord into London St Pancras International.",
+        ),
+        TimelineEvent(
+          id = "lon_2",
+          tripId = "2026-5",
+          type = EventType.ACCOMMODATION,
+          timestamp = londonBase + 7 * hourMillis,
+          title = "Check-in: The Bloomsbury Lantern Hotel",
+          location = "42 Bloomsbury Way, London WC1A 2RL",
+          language = "English",
+          description =
+            "Checking into The Bloomsbury Lantern Hotel in central London, a short hop from St Pancras and King's Cross.",
+        ),
+        TimelineEvent(
+          id = "lon_3",
+          tripId = "2026-5",
+          type = EventType.ACTIVITY,
+          timestamp = londonBase + 11 * hourMillis + 30 * 60 * 1000L,
+          title = "West End Show: Operation Mincemeat",
+          location = "Fortune Theatre, Covent Garden",
+          description =
+            "Tuesday night Olivier Award-winning West End musical comedy at Fortune Theatre on Russell Street.",
+        ),
+        // Day 2 (Wed, Dec 09): Coworking day, museum visit, dinner with colleagues
+        TimelineEvent(
+          id = "lon_4",
+          tripId = "2026-5",
+          type = EventType.WORK,
+          timestamp = londonBase + dayMillis + 1 * hourMillis,
+          title = "Coworking Day in King's Cross",
+          location = "Pancras Hub Coworking, King's Cross",
+          description =
+            "Working remotely from a coworking space near King's Cross with teammates.",
+        ),
+        TimelineEvent(
+          id = "lon_5",
+          tripId = "2026-5",
+          type = EventType.CULTURE,
+          timestamp = londonBase + dayMillis + 6 * hourMillis + 30 * 60 * 1000L,
+          title = "Tate Modern Museum Visit",
+          location = "Tate Modern, Bankside, London",
+          description =
+            "Afternoon visit to the paid special exhibition at Tate Modern on the Bankside.",
+        ),
+        TimelineEvent(
+          id = "lon_6",
+          tripId = "2026-5",
+          type = EventType.FOOD_AND_DRINK,
+          timestamp = londonBase + dayMillis + 11 * hourMillis,
+          title = "Dinner with Colleagues @ Dishoom",
+          location = "5 Stable St, King's Cross, London",
+          description =
+            "Team dinner with colleagues at Dishoom King's Cross in the historic railway transit shed.",
+        ),
+        // Day 4 (Fri, Dec 11): Droidcon London Talk
+        TimelineEvent(
+          id = "lon_7",
+          tripId = "2026-5",
+          type = EventType.WORK,
+          timestamp = londonBase + 3 * dayMillis + 6 * hourMillis + 40 * 60 * 1000L,
+          title = "Droidcon London '26 Talk",
+          location = "Business Design Centre, Stage 1",
+          description =
+            "Unlock agentic capabilities on Android with ML Kit GenAI (2:40 PM - 3:20 PM, Stage 1).",
+        ),
+        // Day 6 (Sun, Dec 13): Hotel checkout & Sunday evening Eurostar return
+        TimelineEvent(
+          id = "lon_8",
+          tripId = "2026-5",
+          type = EventType.ACCOMMODATION,
+          timestamp = londonBase + 5 * dayMillis + 3 * hourMillis,
+          title = "Hotel Checkout",
+          location = "The Bloomsbury Lantern Hotel",
+          language = "English",
+          description =
+            "Checking out of The Bloomsbury Lantern Hotel and leaving bags at reception.",
+        ),
+        TimelineEvent(
+          id = "lon_9",
+          tripId = "2026-5",
+          type = EventType.TRANSPORTATION,
+          timestamp = londonBase + 5 * dayMillis + 11 * hourMillis,
+          title = "Eurostar: London > Paris",
+          location = "London St Pancras International",
+          extraInfo = "ES 9050",
+          description =
+            "Sunday evening Eurostar ES 9050 departing London St Pancras back to Paris Gare du Nord.",
+        ),
+      )
+    )
+
+    hotelDetails.add(
+      HotelDetail(
+        eventId = "lon_2",
+        name = "The Bloomsbury Lantern Hotel",
+        address = "42 Bloomsbury Way, London WC1A 2RL",
+        checkInTime = londonBase + 7 * hourMillis,
+        checkOutTime = londonBase + 5 * dayMillis + 3 * hourMillis,
+        confNumber = "BLM-9042-LON",
+        rating = "4.7",
+        ratingCount = "1.8k",
+        pricePerNight = "£210/night",
+        guests = "1 Adult",
+        phone = "+44 20 7946 0192",
+      )
+    )
+
+    museumDetails.add(
+      MuseumDetail(
+        eventId = "lon_5",
+        description =
+          "Tate Modern is Britain's national gallery of international modern art, housed in the former Bankside Power Station in London.",
+        address = "Bankside, London SE1 9TG",
+        openingHours = "Daily: 10:00 AM - 6:00 PM",
+        admissionPrice = "£25",
+        ticketWebsite = "https://www.tate.org.uk/visit/tate-modern",
+        rating = "4.7",
+        phone = "+44 20 7887 8888",
+      )
+    )
+
+    diningDetails.add(
+      DiningDetail(
+        eventId = "lon_6",
+        restaurantName = "Dishoom King's Cross",
+        address = "5 Stable St, King's Cross, London N1C 4AB",
+        reservationTime = londonBase + dayMillis + 11 * hourMillis,
+        partySize = 6,
+        rating = "4.8",
+        reviewCount = "9,400",
+        priceRange = "££ - Moderate",
+        phone = "+44 20 7420 9321",
+      )
+    )
+
+    tourDetails.addAll(
+      listOf(
+        TourDetail(
+          id = "lon_detail_westend",
+          eventId = "lon_3",
+          title = "West End Show: Operation Mincemeat",
+          type = "ACTIVITY",
+          imageRes = R.drawable.img_london,
+          date = "Tuesday, Dec 08",
+          time = "07:30 PM",
+          locationName = "Fortune Theatre",
+          locationAddress = "Russell St, Covent Garden, London WC2B 5HH",
+          locationId = null,
+          about =
+            "Olivier Award-winning West End musical comedy telling the true WWII intelligence story.",
+          meetingPoint = "Fortune Theatre main foyer on Russell Street",
+          notes =
+            listOf(
+              "Doors open 30 minutes before curtain",
+              "10 minutes by Piccadilly line from King's Cross to Covent Garden",
+            ),
+        ),
+        TourDetail(
+          id = "lon_detail_office",
+          eventId = "lon_4",
+          title = "Coworking Day in King's Cross",
+          type = "CONFERENCE",
+          imageRes = R.drawable.img_london,
+          date = "Wednesday, Dec 09",
+          time = "09:00 AM",
+          locationName = "Pancras Hub Coworking",
+          locationAddress = "10 Pancras Road, London N1C 4AG",
+          locationId = null,
+          about =
+            "Coworking day collaborating with teammates in King's Cross before the museum afternoon and team dinner.",
+          meetingPoint = "Ground floor reception desk at Pancras Hub",
+          notes =
+            listOf(
+              "Check in at reception for a day pass",
+              "Coffee bar on the main floor overlooks the canal",
+            ),
+        ),
+        TourDetail(
+          id = "lon_detail_museum",
+          eventId = "lon_5",
+          title = "Tate Modern Museum Visit",
+          type = "CULTURE",
+          imageRes = R.drawable.img_london,
+          date = "Wednesday, Dec 09",
+          time = "02:30 PM",
+          locationName = "Tate Modern",
+          locationAddress = "Bankside, London SE1 9TG",
+          locationId = null,
+          about =
+            "Special exhibition visit inside the Turbine Hall and Boiler House galleries overlooking the Thames.",
+          meetingPoint = "Turbine Hall west entrance off Sumner Street",
+          notes =
+            listOf(
+              "Exhibition ticket is £25",
+              "Walk across the Millennium Bridge toward St Paul's afterwards",
+            ),
+        ),
+        TourDetail(
+          id = "lon_detail_droidcon",
+          eventId = "lon_7",
+          title = "Droidcon London '26 Talk",
+          type = "CONFERENCE",
+          imageRes = R.drawable.img_london,
+          date = "Friday, Dec 11",
+          time = "02:40 PM",
+          locationName = "Business Design Centre — Stage 1",
+          locationAddress = "52 Upper St, Islington, London N1 0QH",
+          locationId = null,
+          about =
+            "Live Droidcon London session with Alex Chen on on-device agentic capabilities using ML Kit GenAI and Jetpack AppFunctions.",
+          meetingPoint = "Speaker ready room behind Stage 1",
+          notes =
+            listOf(
+              "Download offline venue maps before the keynote",
+              "Allow time for Q&A after the session",
+            ),
+        ),
+      )
+    )
+
     expenses.addAll(
       listOf(
+        Expense(
+          title = "Coffee @ Monmouth Coffee",
+          amount = 5.0,
+          currency = "GBP",
+          category = "Food",
+          tripId = "2026-5",
+          timestamp = londonBase + 2 * hourMillis,
+        ),
+        Expense(
+          title = "Oyster & Tube Fare",
+          amount = 15.0,
+          currency = "GBP",
+          category = "Transportation",
+          tripId = "2026-5",
+          timestamp = londonBase + 5 * hourMillis,
+        ),
         Expense(
           title = "Team Coffee @ Red Rock",
           amount = 30.0,

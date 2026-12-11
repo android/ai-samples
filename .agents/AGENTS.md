@@ -35,7 +35,7 @@ When writing or modifying Kotlin, Java, or Compose files:
 ## 3. AI & On-Device Agent Constraints
 
 ### 3.1 ML Kit GenAI Agent Integration
-- JetPacker uses the public Android ML Kit GenAI Agent library (`com.google.mlkit:genai-agent:1.0.0-alpha1`).
+- JetPacker uses the public Android ML Kit GenAI Agent library (`com.google.mlkit:genai-agent:1.0.0-alpha2`).
 - Always use standard public Android AI dependencies.
 - Use `AgentRunner(context, agent, generativeModel = previewGenerativeModel)` with `agentBuilder.enableAppFunctions(true)`.
 

@@ -20,6 +20,7 @@ import com.example.jetpacker.data.itinerary.AssistantConversation
 import com.example.jetpacker.data.itinerary.AssistantConversationDao
 import com.example.jetpacker.feature.assistant.history.ChatHistoryViewModel
 import com.google.common.truth.Truth.assertThat
+import com.google.mlkit.genai.agent.AgentSessionStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -40,13 +41,15 @@ class ChatHistoryViewModelTest {
 
   private val testDispatcher = StandardTestDispatcher()
   private lateinit var fakeDao: FakeAssistantConversationDao
+  private lateinit var fakeSessionStore: InMemoryAgentSessionStore
   private lateinit var viewModel: ChatHistoryViewModel
 
   @Before
   fun setUp() {
     Dispatchers.setMain(testDispatcher)
     fakeDao = FakeAssistantConversationDao()
-    viewModel = ChatHistoryViewModel(fakeDao)
+    fakeSessionStore = InMemoryAgentSessionStore()
+    viewModel = ChatHistoryViewModel(fakeDao, fakeSessionStore)
   }
 
   @After
@@ -146,6 +149,75 @@ class ChatHistoryViewModelTest {
     val seeded = viewModel.getConversations("2026-1").first()
     assertThat(seeded).isNotEmpty()
     assertThat(seeded.first().tripId).isEqualTo("2026-1")
+  }
+
+  @Test
+  fun deleteConversation_removesPersistedAgentSession() = runTest(testDispatcher) {
+    fakeDao.insertConversation(
+      AssistantConversation(
+        id = "c1",
+        tripId = "trip-1",
+        title = "Conv 1",
+        timestamp = 100L,
+        lastMessage = "Msg 1",
+      )
+    )
+    fakeSessionStore.write("c1", "persisted-c1")
+    fakeSessionStore.write("c2", "persisted-c2")
+
+    viewModel.deleteConversation("c1")
+    advanceUntilIdle()
+
+    assertThat(fakeSessionStore.read("c1")).isNull()
+    assertThat(fakeSessionStore.read("c2")).isEqualTo("persisted-c2")
+  }
+
+  @Test
+  fun clearAll_deletesOnlyTripSessionsFromStore() = runTest(testDispatcher) {
+    fakeDao.insertConversation(
+      AssistantConversation(
+        id = "c1",
+        tripId = "trip-1",
+        title = "Conv 1",
+        timestamp = 100L,
+        lastMessage = "Msg 1",
+      )
+    )
+    fakeDao.insertConversation(
+      AssistantConversation(
+        id = "c2",
+        tripId = "trip-2",
+        title = "Conv 2",
+        timestamp = 200L,
+        lastMessage = "Msg 2",
+      )
+    )
+    fakeSessionStore.write("c1", "persisted-c1")
+    fakeSessionStore.write("c2", "persisted-c2")
+
+    viewModel.clearAll("trip-1")
+    advanceUntilIdle()
+
+    assertThat(fakeSessionStore.read("c1")).isNull()
+    assertThat(fakeSessionStore.read("c2")).isEqualTo("persisted-c2")
+  }
+}
+
+private class InMemoryAgentSessionStore : AgentSessionStore {
+  private val entries = mutableMapOf<String, String>()
+
+  override suspend fun read(sessionId: String): String? = entries[sessionId]
+
+  override suspend fun write(sessionId: String, serializedSession: String) {
+    entries[sessionId] = serializedSession
+  }
+
+  override suspend fun delete(sessionId: String) {
+    entries.remove(sessionId)
+  }
+
+  override suspend fun clear() {
+    entries.clear()
   }
 }
 

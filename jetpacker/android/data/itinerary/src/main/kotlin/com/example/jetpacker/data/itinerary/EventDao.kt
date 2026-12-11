@@ -94,4 +94,7 @@ interface EventDao {
   suspend fun insertVoiceNote(note: VoiceNoteEntity)
 
   @Query("DELETE FROM voice_notes WHERE id = :id") suspend fun deleteVoiceNoteById(id: String)
+
+  @Query("DELETE FROM voice_notes WHERE tripId = :tripId")
+  suspend fun deleteVoiceNotesForTrip(tripId: String)
 }

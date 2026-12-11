@@ -61,4 +61,7 @@ interface TravelDocumentDao {
   @Query("DELETE FROM travel_documents WHERE id = :id") suspend fun deleteDocumentById(id: String)
 
   @Query("DELETE FROM travel_documents") suspend fun deleteAllDocuments()
+
+  @Query("UPDATE travel_documents SET tripId = NULL, eventId = NULL WHERE tripId = :tripId")
+  suspend fun unlinkDocumentsFromTrip(tripId: String)
 }

@@ -225,6 +225,7 @@ class ManageExpensesViewModelTest {
   override suspend fun insertTrips(trips: List<Trip>) {}
   override suspend fun deleteTrip(trip: Trip) {}
   override suspend fun deleteAllTrips() {}
+    override suspend fun deleteTripById(tripId: String) {}
 }
 
 class FakeExpenseDao : ExpenseDao {
@@ -255,7 +256,8 @@ class FakeExpenseDao : ExpenseDao {
 
     override fun getExpensesForTrip(tripId: String): Flow<List<Expense>> =
       _expensesFlow.map { list -> list.filter { it.tripId == tripId } }
-  }
+      override suspend fun deleteExpensesForTrip(tripId: String) {}
+}
 
   private class FakeReceiptParser(
     var supported: Boolean = true,

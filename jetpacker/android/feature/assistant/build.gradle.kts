@@ -48,6 +48,7 @@ dependencies {
   implementation(project(":feature:appfunctions"))
 
   implementation(libs.androidx.core.ktx)
+  implementation(libs.androidx.room.runtime)
   implementation(libs.androidx.appfunctions)
   implementation(libs.androidx.lifecycle.runtime.ktx)
   implementation(libs.androidx.lifecycle.runtime.compose)
@@ -64,7 +65,7 @@ dependencies {
   implementation(libs.androidx.hilt.navigation.compose)
   "ksp"(libs.hilt.compiler)
 
-  implementation(libs.mlkit.genai.agent)
+  api(libs.mlkit.genai.agent)
   implementation(libs.mlkit.genai.common)
   implementation(libs.mlkit.genai.embedding)
   implementation(libs.mlkit.genai.prompt)

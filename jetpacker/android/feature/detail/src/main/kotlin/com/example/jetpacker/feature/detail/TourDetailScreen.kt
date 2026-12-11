@@ -54,11 +54,13 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -69,6 +71,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.jetpacker.core.ui.JetPackerTheme
 import com.example.jetpacker.core.ui.SekuyaFontFamily
+import com.example.jetpacker.core.ui.resolveValidDrawableRes
 
 /**
  * Composable screen showing detailed guided tour visit details, including descriptions,
@@ -120,7 +123,9 @@ fun TourDetailScreen(
           .padding(16.dp)
     ) {
       // Top Image Card
-      if ((uiState.imageRes ?: 0) != 0) {
+      val context = LocalContext.current
+      val safeImageRes = remember(uiState.imageRes) { resolveValidDrawableRes(context, uiState.imageRes) }
+      if (safeImageRes != null) {
         Card(
           shape = RoundedCornerShape(24.dp),
           colors =
@@ -129,7 +134,7 @@ fun TourDetailScreen(
           modifier = Modifier.fillMaxWidth(),
         ) {
           Image(
-            painter = painterResource(id = uiState.imageRes ?: 0),
+            painter = painterResource(id = safeImageRes),
             contentDescription = uiState.title ?: "",
             modifier = Modifier.fillMaxWidth().height(200.dp),
             contentScale = ContentScale.Crop,

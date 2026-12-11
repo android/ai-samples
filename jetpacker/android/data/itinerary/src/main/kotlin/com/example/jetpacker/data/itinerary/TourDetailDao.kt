@@ -38,4 +38,7 @@ interface TourDetailDao {
   suspend fun insertTourDetails(tourDetails: List<TourDetail>)
 
   @Query("DELETE FROM tour_details") suspend fun deleteAllTourDetails()
+
+  @Query("DELETE FROM tour_details WHERE eventId IN (SELECT id FROM timeline_events WHERE tripId = :tripId)")
+  suspend fun deleteTourDetailsForTrip(tripId: String)
 }

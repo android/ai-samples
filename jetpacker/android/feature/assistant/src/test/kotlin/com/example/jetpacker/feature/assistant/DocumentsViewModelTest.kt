@@ -312,6 +312,7 @@ private class FakeVaultDocumentDao : TravelDocumentDao {
   override suspend fun deleteAllDocuments() {
     synchronized(backing) { backing.clear() }
   }
+    override suspend fun unlinkDocumentsFromTrip(tripId: String) {}
 }
 
 /** [EventDao] stub; this suite only needs the document side of the ViewModel. */
@@ -364,4 +365,5 @@ private class FakeVaultEventDao : EventDao {
   override suspend fun insertVoiceNote(note: VoiceNoteEntity) {}
 
   override suspend fun deleteVoiceNoteById(id: String) {}
+    override suspend fun deleteVoiceNotesForTrip(tripId: String) {}
 }

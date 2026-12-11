@@ -39,6 +39,7 @@ object FeatureFlags {
   const val KEY_ENABLE_BOOKING_ASSISTANT = "enable_booking_assistant"
   const val KEY_ENABLE_TRAVEL_ASSISTANT = "enable_travel_assistant"
   const val KEY_ENABLE_DOCUMENTS = "enable_documents"
+  const val KEY_ENABLE_CHAT_HISTORY = "enable_chat_history"
 
   const val KEY_BOOKING_BACKEND_MODE = "booking_backend_mode"
   const val BOOKING_BACKEND_MODE_MOCK = "mock"
@@ -73,6 +74,7 @@ object FeatureFlags {
           .putBoolean(KEY_ENABLE_TRIP_SUMMARY_AND_TIPS, false)
           .putBoolean(KEY_ENABLE_VOICE_NOTES, false)
           .putBoolean(KEY_ENABLE_DOCUMENTS, false)
+          .putBoolean(KEY_ENABLE_CHAT_HISTORY, false)
           .putBoolean(KEY_ENABLE_BOOKING_ASSISTANT, false)
           .putBoolean(KEY_ENABLE_REVIEW_GENERATION, false)
           .putBoolean(KEY_ENABLE_MUSEUM_ASSISTANT, false)
@@ -89,6 +91,7 @@ object FeatureFlags {
           .putBoolean(KEY_ENABLE_TRIP_SUMMARY_AND_TIPS, true)
           .putBoolean(KEY_ENABLE_VOICE_NOTES, true)
           .putBoolean(KEY_ENABLE_DOCUMENTS, true)
+          .putBoolean(KEY_ENABLE_CHAT_HISTORY, true)
           .putBoolean(KEY_ENABLE_BOOKING_ASSISTANT, true)
           .putBoolean(KEY_ENABLE_REVIEW_GENERATION, true)
           .putBoolean(KEY_ENABLE_MUSEUM_ASSISTANT, true)
@@ -141,6 +144,9 @@ object FeatureFlags {
 
   val ENABLE_DOCUMENTS: Boolean
     get() = readFlag(KEY_ENABLE_DOCUMENTS, true)
+
+  val ENABLE_CHAT_HISTORY: Boolean
+    get() = readFlag(KEY_ENABLE_CHAT_HISTORY, true)
 
   // Online features
   val ENABLE_REVIEW_GENERATION: Boolean

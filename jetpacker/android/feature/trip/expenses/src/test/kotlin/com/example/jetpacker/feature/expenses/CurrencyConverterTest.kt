@@ -82,4 +82,16 @@ class CurrencyConverterTest {
   fun getSymbol_unknownCurrency_defaultsToDollarSign() {
     assertEquals("$", CurrencyConverter.getSymbol("UNKNOWN"))
   }
+
+  @Test
+  fun convert_sameCurrency_returnsExactAmount() {
+    assertEquals(44.50, CurrencyConverter.convert(44.50, "GBP", "GBP"), 0.0001)
+    assertEquals(44.50, CurrencyConverter.convert(44.50, " gbp ", "GBP"), 0.0001)
+  }
+
+  @Test
+  fun convert_crossCurrency_convertsViaUsd() {
+    // 100 EUR = 108 USD -> 108 / 1.27 GBP
+    assertEquals(108.0 / 1.27, CurrencyConverter.convert(100.0, "EUR", "GBP"), 0.0001)
+  }
 }

@@ -148,7 +148,8 @@ class ItineraryViewModelTest {
         override suspend fun deleteAllDiningDetails() {}
 
         override suspend fun deleteAllActivityDetails() {}
-      }
+          override suspend fun deleteVoiceNotesForTrip(tripId: String) {}
+}
 
     val fakeTripSummaryAndTipsProvider =
       object : TripSummaryAndTipsProvider {
@@ -201,7 +202,8 @@ class ItineraryViewModelTest {
         override suspend fun deleteTrip(trip: Trip) {}
 
         override suspend fun deleteAllTrips() {}
-      }
+          override suspend fun deleteTripById(tripId: String) {}
+}
 
     val fakeTourDetailDao =
       object : TourDetailDao {
@@ -210,7 +212,8 @@ class ItineraryViewModelTest {
         override suspend fun insertTourDetail(tourDetail: TourDetail) {}
         override suspend fun insertTourDetails(tourDetails: List<TourDetail>) {}
         override suspend fun deleteAllTourDetails() {}
-      }
+          override suspend fun deleteTourDetailsForTrip(tripId: String) {}
+}
 
     val viewModel =
       ItineraryViewModel(
@@ -313,7 +316,8 @@ class ItineraryViewModelTest {
         override suspend fun deleteAllDiningDetails() {}
 
         override suspend fun deleteAllActivityDetails() {}
-      }
+          override suspend fun deleteVoiceNotesForTrip(tripId: String) {}
+}
 
     val fakeTripSummaryAndTipsProvider =
       object : TripSummaryAndTipsProvider {
@@ -363,7 +367,8 @@ class ItineraryViewModelTest {
         override suspend fun deleteTrip(trip: Trip) {}
 
         override suspend fun deleteAllTrips() {}
-      }
+          override suspend fun deleteTripById(tripId: String) {}
+}
 
     val fakeTourDetailDao =
       object : TourDetailDao {
@@ -372,7 +377,8 @@ class ItineraryViewModelTest {
         override suspend fun insertTourDetail(tourDetail: TourDetail) {}
         override suspend fun insertTourDetails(tourDetails: List<TourDetail>) {}
         override suspend fun deleteAllTourDetails() {}
-      }
+          override suspend fun deleteTourDetailsForTrip(tripId: String) {}
+}
 
     val viewModel =
       ItineraryViewModel(
@@ -481,7 +487,8 @@ class ItineraryViewModelTest {
         override suspend fun deleteAllDiningDetails() {}
 
         override suspend fun deleteAllActivityDetails() {}
-      }
+          override suspend fun deleteVoiceNotesForTrip(tripId: String) {}
+}
 
     val fakeTripSummaryAndTipsProvider =
       object : TripSummaryAndTipsProvider {
@@ -537,7 +544,8 @@ class ItineraryViewModelTest {
         override suspend fun deleteTrip(trip: Trip) {}
 
         override suspend fun deleteAllTrips() {}
-      }
+          override suspend fun deleteTripById(tripId: String) {}
+}
 
     val fakeTourDetailDao =
       object : TourDetailDao {
@@ -546,7 +554,8 @@ class ItineraryViewModelTest {
         override suspend fun insertTourDetail(tourDetail: TourDetail) {}
         override suspend fun insertTourDetails(tourDetails: List<TourDetail>) {}
         override suspend fun deleteAllTourDetails() {}
-      }
+          override suspend fun deleteTourDetailsForTrip(tripId: String) {}
+}
 
     val viewModel =
       ItineraryViewModel(
@@ -622,7 +631,8 @@ class ItineraryViewModelTest {
       override suspend fun deleteAllHotelDetails() {}
       override suspend fun deleteAllDiningDetails() {}
       override suspend fun deleteAllActivityDetails() {}
-    }
+        override suspend fun deleteVoiceNotesForTrip(tripId: String) {}
+}
 
     val fakeTourDetailDao = object : TourDetailDao {
       override fun getTourDetailByEventId(eventId: String) = flowOf(null)
@@ -630,7 +640,8 @@ class ItineraryViewModelTest {
       override suspend fun insertTourDetail(tourDetail: TourDetail) {}
       override suspend fun insertTourDetails(tourDetails: List<TourDetail>) {}
       override suspend fun deleteAllTourDetails() {}
-    }
+        override suspend fun deleteTourDetailsForTrip(tripId: String) {}
+}
 
     val fakeDayThemeDao = object : DayThemeDao {
       override fun getThemesForTrip(tripId: String) = flowOf(emptyList<DayTheme>())
@@ -647,7 +658,8 @@ class ItineraryViewModelTest {
       override suspend fun insertTrips(trips: List<Trip>) {}
       override suspend fun deleteTrip(trip: Trip) {}
       override suspend fun deleteAllTrips() {}
-    }
+        override suspend fun deleteTripById(tripId: String) {}
+}
 
     val fakeTripSummaryAndTipsProvider = object : TripSummaryAndTipsProvider {
       override suspend fun isSupported(): Boolean = true

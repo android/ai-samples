@@ -99,11 +99,31 @@ constructor(
             prefs?.edit()?.putBoolean("has_seeded_trips", true)?.apply()
             prepopulateDatabase()
           } else {
+            val repairedTrips = repairStaleDemoTrips(trips)
+            if (repairedTrips != trips) {
+              val changed =
+                repairedTrips.zip(trips).mapNotNull { (updated, old) ->
+                  if (updated != old) updated else null
+                }
+              viewModelScope.launch { tripDao.insertTrips(changed) }
+            }
             // Sort trips naturally by timestamp
-            val sortedTrips = trips.sortedBy { it.endDate }
+            val sortedTrips = repairedTrips.sortedBy { it.endDate }
             _uiState.update { current -> current.copy(trips = sortedTrips, isLoading = false) }
           }
         }
+    }
+  }
+
+  private fun repairStaleDemoTrips(trips: List<Trip>): List<Trip> {
+    val demoTrips = DummyData.trips.associateBy { it.id }
+    return trips.map { trip ->
+      val expectedTrip = demoTrips[trip.id] ?: return@map trip
+      if (trip.imageRes != expectedTrip.imageRes) {
+        trip.copy(imageRes = expectedTrip.imageRes)
+      } else {
+        trip
+      }
     }
   }
 

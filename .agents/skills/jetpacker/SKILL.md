@@ -97,7 +97,7 @@ The on-device assistant lives in `TravelAssistantViewModel.kt` (`jetpacker/andro
 - **Dynamic Tool Registration**:
   Tools in `TravelDaoTools.kt` (`jetpacker/android/feature/assistant/src/main/kotlin/com/example/jetpacker/feature/assistant/tools/TravelDaoTools.kt`) query the local Room database (`TripDao`).
 - **Token Pruning Invariant**: Keep tool descriptions and schema payloads concise to stay well within on-device context windows (~1,200 tokens saved per turn).
-- **Public API Rule**: Always use the public Android ML Kit GenAI Agent library (`com.google.mlkit:genai-agent:1.0.0-alpha1`).
+- **Public API Rule**: Always use the public Android ML Kit GenAI Agent library (`com.google.mlkit:genai-agent:1.0.0-alpha2`).
 
 ---
 

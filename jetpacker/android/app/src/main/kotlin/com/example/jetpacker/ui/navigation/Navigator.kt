@@ -20,6 +20,7 @@ import androidx.navigation3.runtime.NavKey
 
 class Navigator(val state: NavigationState) {
   fun navigate(route: NavKey) {
+    if (route == Screen.Debug && state.any { it == Screen.Debug }) return
     state.add(route)
   }
 

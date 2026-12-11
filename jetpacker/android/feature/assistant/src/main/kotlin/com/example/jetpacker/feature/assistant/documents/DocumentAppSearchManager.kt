@@ -21,6 +21,7 @@ import android.util.Log
 import androidx.appsearch.app.AppSearchSchema
 import androidx.appsearch.app.AppSearchSession
 import androidx.appsearch.app.EmbeddingVector
+import androidx.appsearch.app.ExperimentalAppSearchApi
 import androidx.appsearch.app.GenericDocument
 import androidx.appsearch.app.GetByDocumentIdRequest
 import androidx.appsearch.app.PutDocumentsRequest
@@ -74,6 +75,7 @@ constructor(@ApplicationContext private val context: Context) {
     }
   }
 
+  @androidx.annotation.OptIn(ExperimentalAppSearchApi::class)
   private suspend fun setSchemas(s: AppSearchSession) {
     val documentSchema =
       AppSearchSchema.Builder(SCHEMA_TYPE_DOCUMENT)

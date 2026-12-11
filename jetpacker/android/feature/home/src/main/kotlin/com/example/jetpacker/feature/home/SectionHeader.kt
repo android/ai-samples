@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.UnfoldLess
 import androidx.compose.material.icons.rounded.UnfoldMore
@@ -54,7 +55,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.jetpacker.core.ui.AdsBorderBrush
 import com.example.jetpacker.core.ui.SekuyaFontFamily
 
@@ -108,14 +111,19 @@ fun SectionHeader(
         .padding(contentPadding)
         .padding(top = topPaddingAnimated, bottom = bottomPaddingAnimated),
     verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.SpaceBetween,
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
+    val headlineStyle = MaterialTheme.typography.headlineSmall
     Text(
       text = title.uppercase(),
-      style = MaterialTheme.typography.headlineSmall,
+      modifier = Modifier.weight(1f),
+      style = headlineStyle,
       fontWeight = FontWeight.Bold,
       color = MaterialTheme.colorScheme.onSurface,
       fontFamily = SekuyaFontFamily,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+      autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = headlineStyle.fontSize),
     )
 
     if (isExpandable) {

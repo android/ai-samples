@@ -865,7 +865,16 @@ fun HeaderImage(
   trip: Trip?,
   modifier: Modifier = Modifier,
 ) {
-  val model = trip?.imageUri ?: trip?.imageRes
+  val context = androidx.compose.ui.platform.LocalContext.current
+  val safeRes =
+    remember(trip?.id, trip?.imageRes) {
+      com.example.jetpacker.core.ui.resolveValidDrawableRes(
+        context,
+        trip?.imageRes,
+        com.example.jetpacker.data.trips.DummyData.trips.find { it.id == trip?.id }?.imageRes,
+      )
+    }
+  val model = trip?.imageUri ?: safeRes
   Box(modifier = modifier.fillMaxWidth().height(240.dp)) {
     AsyncImage(
       model = model,
