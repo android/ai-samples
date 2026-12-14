@@ -23,7 +23,7 @@ LIVE_SEAT_PATCH_DELAY_SEC = 3.5
 def _get_genai_client() -> genai.Client:
   """Initializes a Gemini client using Vertex AI or API key."""
   project = os.environ.get("GOOGLE_CLOUD_PROJECT", "your-gcp-project")
-  location = os.environ.get("GOOGLE_CLOUD_LOCATION", "us-central1")
+  location = os.environ.get("GOOGLE_CLOUD_LOCATION", "global")
   if os.environ.get("GOOGLE_GENAI_USE_VERTEXAI", "").lower() in ("1", "true"):
     return genai.Client(vertexai=True, project=project, location=location)
   api_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
@@ -120,7 +120,7 @@ class BaseSimulationAgent(BaseAgent):
       client = _get_genai_client()
       response = await asyncio.to_thread(
           client.models.generate_content,
-          model="gemini-2.5-flash",
+          model="gemini-3.8-flash",
           contents=prompt,
       )
       text = response.text or ""

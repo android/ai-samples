@@ -139,7 +139,7 @@ We support side-by-side execution so you can run and test updates on a parallel 
        --image gcr.io/YOUR_PROJECT_ID/jetpacker-server:v2 \
        --region us-central1 \
        --project YOUR_PROJECT_ID \
-       --set-env-vars CLOUD_RUN_AUDIENCE=https://jetpacker-server-v2-YOUR_PROJECT_HASH.us-central1.run.app \
+       --set-env-vars CLOUD_RUN_AUDIENCE=https://jetpacker-server-v2-YOUR_PROJECT_HASH.us-central1.run.app,GOOGLE_CLOUD_LOCATION=global \
        --no-allow-unauthenticated
    ```
 
@@ -155,7 +155,7 @@ We support side-by-side execution so you can run and test updates on a parallel 
        --image gcr.io/YOUR_PROJECT_ID/jetpacker-server:latest \
        --region us-central1 \
        --project YOUR_PROJECT_ID \
-       --set-env-vars CLOUD_RUN_AUDIENCE=https://jetpacker-server-YOUR_PROJECT_HASH.us-central1.run.app \
+       --set-env-vars CLOUD_RUN_AUDIENCE=https://jetpacker-server-YOUR_PROJECT_HASH.us-central1.run.app,GOOGLE_CLOUD_LOCATION=global \
        --no-allow-unauthenticated
    ```
 
