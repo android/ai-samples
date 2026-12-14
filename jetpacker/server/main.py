@@ -60,9 +60,12 @@ async def respond(
         or data.selectionType
         in (
             "time",
+            "product",
             "confirm_flight_config",
             "hotel_room",
             "confirm_hotel_config",
+            "select_product",
+            "confirm_order_config",
         )
         or data.selectedFlightId is not None
         or data.selectedRoomId is not None
@@ -73,6 +76,13 @@ async def respond(
         or data.extraBag is not None
         or data.breakfastIncluded is not None
         or data.lateCheckout is not None
+        or data.productId is not None
+        or data.productName is not None
+        or data.brand is not None
+        or data.merchant is not None
+        or data.arrivalTime is not None
+        or data.selectedColor is not None
+        or data.paymentMethod is not None
     ):
         session.results[pause_key] = data.model_dump(exclude_none=True)
     elif data.seat:

@@ -3,3 +3,4 @@ uvicorn
 pydantic
 google-adk
 google-genai
+fastmcp

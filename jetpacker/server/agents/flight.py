@@ -211,17 +211,30 @@ class SingleFlightSimulationAgent(BaseSimulationAgent):
                 " '4D'] (never mark '1A' or '3A' occupied so the user can pick them)"
                 " and set `contestedSeat` to '2C' (not in occupiedSeats)."
             )
-            response = await asyncio.to_thread(
-                client.models.generate_content,
-                model="gemini-3.1-flash-lite",
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    response_mime_type="application/json",
-                    response_schema=FlightConfigProposal,
-                    temperature=0.3,
-                ),
-            )
-            if response.text:
+            response = None
+            # Fall back to the next model when one is overloaded (503).
+            for model in (
+                "gemini-3.6-flash",
+                "gemini-3.1-flash-lite",
+                "gemini-3.8-flash",
+            ):
+                try:
+                    response = await asyncio.to_thread(
+                        client.models.generate_content,
+                        model=model,
+                        contents=prompt,
+                        config=types.GenerateContentConfig(
+                            response_mime_type="application/json",
+                            response_schema=FlightConfigProposal,
+                            temperature=0.3,
+                        ),
+                    )
+                    break
+                except Exception as model_err:  # pylint: disable=broad-exception-caught
+                    print(f"WARN: Gemini model {model} failed: {model_err}")
+                    if model == "gemini-3.6-flash":
+                        raise
+            if response and response.text:
                 parsed = json.loads(response.text)
                 occ = [
                     s
@@ -251,7 +264,7 @@ class SingleFlightSimulationAgent(BaseSimulationAgent):
         title = self.item_title
         baseline = _build_fallback_flight_config(self.item_data, self.full_itinerary)
         base_first_opt = baseline["options"][0]
-
+        print(f"INFO: Generating a surface for {self.item_title}:")
         # =========================================================================
         # ACT 1: Progressive Streaming & Partial Readiness (FlightConfiguratorShell)
         # =========================================================================

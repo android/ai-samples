@@ -85,10 +85,8 @@ data class BookableJourneyItem(
 // private const val DEFAULT_BACKEND_URL = "https://YOUR_BACKEND_GATEWAY_URL/v2"
 private const val DEFAULT_BACKEND_URL = "http://localhost:8000"
 
-    @HiltViewModel
-class BookingAssistantViewModel
-@Inject
-constructor(
+@HiltViewModel
+class BookingAssistantViewModel @Inject constructor(
   private val savedStateHandle: SavedStateHandle,
   private val eventDao: EventDao,
   private val tripDao: TripDao,
